@@ -1,0 +1,70 @@
+/**
+ * Composition root: the only module that knows concrete classes.
+ * Everything else depends on interfaces (ports) and receives collaborators via constructors.
+ */
+import { ChangeNotifier } from "./application/ChangeNotifier";
+import { type Clock, type PersistentDocumentStore, type SyncGateway, systemClock } from "./application/ports";
+import { PlanService, PreferencesService, RecipeService, ShoppingService, VariantService } from "./application/services";
+import { BackupService, SyncService } from "./application/SyncService";
+import { Catalog } from "./domain/Catalog";
+import { CookingMethodRegistry } from "./domain/cooking/CookingMethodRegistry";
+import { DietaryAdvisor } from "./domain/DietaryAdvisor";
+import { GlossaryLinker } from "./domain/GlossaryLinker";
+import { RecipeQuery } from "./domain/RecipeQuery";
+import { RecipeResolver } from "./domain/RecipeResolver";
+import { ShelfNameResolver } from "./domain/ShelfNameResolver";
+import { ShoppingListBuilder } from "./domain/ShoppingListBuilder";
+import { StepRenderer } from "./domain/StepRenderer";
+import type { SeedBundle } from "./domain/SeedTypes";
+import { HttpSyncGateway } from "./infrastructure/http/HttpSyncGateway";
+import { DocumentCache } from "./infrastructure/storage/DocumentCache";
+import { DocumentPlanStore, DocumentPreferencesStore, DocumentSyncSettingsStore, DocumentVariantRepository } from "./infrastructure/storage/DocumentRepositories";
+
+export interface AppServices {
+  catalog: Catalog;
+  notifier: ChangeNotifier;
+  recipes: RecipeService;
+  variants: VariantService;
+  plan: PlanService;
+  shopping: ShoppingService;
+  prefs: PreferencesService;
+  sync: SyncService;
+  backup: BackupService;
+  glossary: GlossaryLinker;
+}
+
+export interface CompositionOptions {
+  seed: SeedBundle;
+  store: PersistentDocumentStore;
+  gateway?: SyncGateway;
+  clock?: Clock;
+  methods?: CookingMethodRegistry;
+}
+
+export async function compose(o: CompositionOptions): Promise<AppServices> {
+  const clock = o.clock ?? systemClock;
+  const catalog = new Catalog(o.seed);
+  const notifier = new ChangeNotifier();
+  const cache = await DocumentCache.open(o.store, clock);
+
+  const variantRepo = new DocumentVariantRepository(cache);
+  const planStore = new DocumentPlanStore(cache);
+  const prefsStore = new DocumentPreferencesStore(cache);
+
+  const resolver = new RecipeResolver(catalog);
+  const renderer = new StepRenderer(catalog, o.methods ?? CookingMethodRegistry.withDefaults());
+  const recipes = new RecipeService(catalog, variantRepo, prefsStore, resolver, renderer, new DietaryAdvisor(catalog), new RecipeQuery(catalog));
+
+  return {
+    catalog,
+    notifier,
+    recipes,
+    variants: new VariantService(variantRepo, notifier),
+    plan: new PlanService(planStore, notifier),
+    shopping: new ShoppingService(planStore, recipes, catalog, new ShoppingListBuilder(catalog, new ShelfNameResolver(catalog))),
+    prefs: new PreferencesService(prefsStore, notifier),
+    sync: new SyncService(cache, o.gateway ?? new HttpSyncGateway(), new DocumentSyncSettingsStore(cache), notifier, clock),
+    backup: new BackupService(cache, notifier, clock),
+    glossary: new GlossaryLinker(catalog.glossary)
+  };
+}

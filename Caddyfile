@@ -1,0 +1,6 @@
+{$WMP_DOMAIN} {
+	encode zstd gzip
+	@sw path /sw.js /manifest.webmanifest /index.html /
+	header @sw Cache-Control "no-cache"
+	reverse_proxy app:8000
+}

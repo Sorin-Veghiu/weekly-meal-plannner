@@ -1,0 +1,691 @@
+{
+ "chicken_breast": {
+  "name": {
+   "ro": "piept de pui",
+   "en": "chicken breast"
+  },
+  "aisle": "meat",
+  "shelf": "Hendlbrustfilet / Hühnerbrustfilet",
+  "protein": {
+   "method": "strip",
+   "minutes": 5,
+   "category": "chicken"
+  }
+ },
+ "chicken_thigh": {
+  "name": {
+   "ro": "pulpă de pui dezosată",
+   "en": "boneless chicken thigh"
+  },
+  "aisle": "meat",
+  "shelf": "Hendl-Oberkeule ohne Knochen",
+  "protein": {
+   "method": "strip",
+   "minutes": 7,
+   "category": "chicken"
+  }
+ },
+ "turkey_breast": {
+  "name": {
+   "ro": "piept de curcan",
+   "en": "turkey breast"
+  },
+  "aisle": "meat",
+  "shelf": "Putenbrustfilet",
+  "protein": {
+   "method": "strip",
+   "minutes": 5,
+   "category": "chicken"
+  }
+ },
+ "beef_steak": {
+  "name": {
+   "ro": "mușchi de vită",
+   "en": "beef steak (tenderloin)"
+  },
+  "aisle": "meat",
+  "shelf": "Rinderhüftsteak / Rindslungenbraten",
+  "protein": {
+   "method": "steak",
+   "minutes": 3,
+   "category": "beef"
+  }
+ },
+ "pork_tenderloin": {
+  "name": {
+   "ro": "mușchiuleț de porc",
+   "en": "pork tenderloin"
+  },
+  "aisle": "meat",
+  "shelf": "Schweinslungenbraten (Schweinsfilet)",
+  "protein": {
+   "method": "medallion",
+   "minutes": 4,
+   "category": "pork"
+  }
+ },
+ "beef_mince": {
+  "name": {
+   "ro": "carne tocată de vită slabă",
+   "en": "lean minced beef"
+  },
+  "aisle": "meat",
+  "shelf": "Rinderfaschiertes (mager)",
+  "protein": {
+   "method": "mince",
+   "minutes": 7,
+   "category": "beef"
+  }
+ },
+ "turkey_mince": {
+  "name": {
+   "ro": "carne tocată de curcan",
+   "en": "minced turkey"
+  },
+  "aisle": "meat",
+  "shelf": "Putenfaschiertes",
+  "protein": {
+   "method": "mince",
+   "minutes": 7,
+   "category": "chicken"
+  }
+ },
+ "chicken_mince": {
+  "name": {
+   "ro": "carne tocată de pui",
+   "en": "minced chicken"
+  },
+  "aisle": "meat",
+  "shelf": "Hühnerfaschiertes",
+  "protein": {
+   "method": "mince",
+   "minutes": 7,
+   "category": "chicken"
+  }
+ },
+ "pork_chop": {
+  "name": {
+   "ro": "cotlet de porc slab",
+   "en": "lean pork chop"
+  },
+  "aisle": "meat",
+  "shelf": "Schweinskotelett / Karreesteak (mager)",
+  "protein": {
+   "method": "chop",
+   "minutes": 5,
+   "category": "pork"
+  }
+ },
+ "turkey_steak": {
+  "name": {
+   "ro": "friptură de curcan",
+   "en": "turkey steak"
+  },
+  "aisle": "meat",
+  "shelf": "Putensteak / Putenschnitzel",
+  "protein": {
+   "method": "chop",
+   "minutes": 4,
+   "category": "chicken"
+  }
+ },
+ "smoked_chicken": {
+  "name": {
+   "ro": "piept de pui afumat",
+   "en": "smoked chicken breast"
+  },
+  "aisle": "deli",
+  "shelf": "Hühnerbrust geräuchert (Aufschnitt)",
+  "protein": {
+   "method": "readyDice",
+   "minutes": 2,
+   "category": "chicken"
+  }
+ },
+ "smoked_turkey": {
+  "name": {
+   "ro": "piept de curcan afumat",
+   "en": "smoked turkey breast"
+  },
+  "aisle": "deli",
+  "shelf": "Putenbrust geräuchert",
+  "protein": {
+   "method": "readyDice",
+   "minutes": 2,
+   "category": "chicken"
+  }
+ },
+ "ham": {
+  "name": {
+   "ro": "șuncă slabă",
+   "en": "lean ham"
+  },
+  "aisle": "deli",
+  "shelf": "Beinschinken",
+  "protein": {
+   "method": "readyDice",
+   "minutes": 2,
+   "category": "pork"
+  }
+ },
+ "sweet_potato": {
+  "name": {
+   "ro": "cartof dulce",
+   "en": "sweet potato"
+  },
+  "aisle": "produce",
+  "shelf": "Süßkartoffel",
+  "side": {
+   "method": "ovenRoast",
+   "amount": 300,
+   "unit": "g",
+   "minutes": 25
+  }
+ },
+ "basmati_rice": {
+  "name": {
+   "ro": "orez basmati",
+   "en": "basmati rice"
+  },
+  "aisle": "pantry",
+  "shelf": "Basmati Reis",
+  "side": {
+   "method": "absorption",
+   "amount": 150,
+   "unit": "g",
+   "minutes": 17
+  }
+ },
+ "potatoes": {
+  "name": {
+   "ro": "cartofi",
+   "en": "potatoes"
+  },
+  "aisle": "produce",
+  "shelf": "Erdäpfel, festkochend",
+  "side": {
+   "method": "boil",
+   "amount": 400,
+   "unit": "g",
+   "minutes": 15
+  }
+ },
+ "wholegrain_bread": {
+  "name": {
+   "ro": "pâine integrală",
+   "en": "wholegrain bread"
+  },
+  "aisle": "bakery",
+  "shelf": "Vollkornbrot / Vollkorntoast",
+  "side": {
+   "method": "toast",
+   "amount": 4,
+   "unit": "slice",
+   "minutes": 3
+  }
+ },
+ "couscous": {
+  "name": {
+   "ro": "cușcuș",
+   "en": "couscous"
+  },
+  "aisle": "pantry",
+  "shelf": "Couscous",
+  "side": {
+   "method": "couscous",
+   "amount": 100,
+   "unit": "g",
+   "minutes": 6
+  }
+ },
+ "pita": {
+  "name": {
+   "ro": "lipie pita",
+   "en": "pita bread"
+  },
+  "aisle": "bakery",
+  "shelf": "Pita Brot / Pita Taschen (Brotregal)"
+ },
+ "tortilla": {
+  "name": {
+   "ro": "tortilla integrală mare",
+   "en": "large wholegrain tortilla"
+  },
+  "aisle": "bakery",
+  "shelf": "Vollkorn Tortilla Wraps"
+ },
+ "flatbread": {
+  "name": {
+   "ro": "lipie turcească (Fladenbrot)",
+   "en": "Turkish flatbread"
+  },
+  "aisle": "bakery",
+  "shelf": "Fladenbrot"
+ },
+ "lime": {
+  "name": {
+   "ro": "lime",
+   "en": "lime"
+  },
+  "aisle": "produce",
+  "shelf": "Limette",
+  "irritant": "citrus"
+ },
+ "lemon": {
+  "name": {
+   "ro": "lămâie",
+   "en": "lemon"
+  },
+  "aisle": "produce",
+  "shelf": "Zitrone",
+  "irritant": "citrus"
+ },
+ "white_cabbage": {
+  "name": {
+   "ro": "varză albă",
+   "en": "white cabbage"
+  },
+  "aisle": "produce",
+  "shelf": "Weißkraut",
+  "prep": {
+   "ro": "Toacă fin varza în fâșii de 2–3 mm.",
+   "en": "Shred the cabbage into 2–3 mm ribbons."
+  }
+ },
+ "sweetcorn": {
+  "name": {
+   "ro": "porumb la conservă",
+   "en": "canned sweetcorn"
+  },
+  "aisle": "pantry",
+  "shelf": "Mais (Dose)",
+  "prep": {
+   "ro": "Scurge porumbul în sită.",
+   "en": "Drain the corn in a sieve."
+  }
+ },
+ "red_onion": {
+  "name": {
+   "ro": "ceapă roșie",
+   "en": "red onion"
+  },
+  "aisle": "produce",
+  "shelf": "rote Zwiebel",
+  "irritant": "onion",
+  "prep": {
+   "ro": "Curăță ceapa și taie-o în semirondele cât mai subțiri.",
+   "en": "Peel the onion and slice it into very thin half-moons."
+  }
+ },
+ "onion": {
+  "name": {
+   "ro": "ceapă",
+   "en": "onion"
+  },
+  "aisle": "produce",
+  "shelf": "Zwiebel",
+  "irritant": "onion"
+ },
+ "spring_onion_green": {
+  "name": {
+   "ro": "ceapă verde (doar partea verde)",
+   "en": "spring onion (green part only)"
+  },
+  "aisle": "produce",
+  "shelf": "Jungzwiebel",
+  "prep": {
+   "ro": "Taie doar partea verde a cepei în rondele subțiri.",
+   "en": "Slice only the green part of the spring onion thinly."
+  }
+ },
+ "cucumber": {
+  "name": {
+   "ro": "castravete",
+   "en": "cucumber"
+  },
+  "aisle": "produce",
+  "shelf": "Gurke (Salatgurke)",
+  "prep": {
+   "ro": "Spală castravetele și taie-l în rondele subțiri (sau jumătăți de rondele).",
+   "en": "Wash the cucumber and slice it thinly (or into half-moons)."
+  }
+ },
+ "garlic": {
+  "name": {
+   "ro": "usturoi",
+   "en": "garlic"
+  },
+  "aisle": "produce",
+  "shelf": "Knoblauch",
+  "irritant": "garlic"
+ },
+ "dill": {
+  "name": {
+   "ro": "mărar",
+   "en": "dill"
+  },
+  "aisle": "produce",
+  "shelf": "Dille"
+ },
+ "parsley": {
+  "name": {
+   "ro": "pătrunjel",
+   "en": "parsley"
+  },
+  "aisle": "produce",
+  "shelf": "Petersilie"
+ },
+ "tomato": {
+  "name": {
+   "ro": "roșie",
+   "en": "tomato"
+  },
+  "aisle": "produce",
+  "shelf": "Paradeiser",
+  "irritant": "tomato",
+  "prep": {
+   "ro": "Spală roșia, scoate cotorul verde și taie-o felii subțiri.",
+   "en": "Wash the tomato, cut out the green stem and slice it thinly."
+  }
+ },
+ "cherry_tomatoes": {
+  "name": {
+   "ro": "roșii cherry",
+   "en": "cherry tomatoes"
+  },
+  "aisle": "produce",
+  "shelf": "Cherry-Paradeiser",
+  "irritant": "tomato",
+  "prep": {
+   "ro": "Spală roșiile cherry și taie-le în jumătate.",
+   "en": "Wash the cherry tomatoes and halve them."
+  }
+ },
+ "baby_spinach": {
+  "name": {
+   "ro": "spanac baby",
+   "en": "baby spinach"
+  },
+  "aisle": "produce",
+  "shelf": "Babyspinat",
+  "prep": {
+   "ro": "Clătește spanacul în sită și scutură-l bine de apă.",
+   "en": "Rinse the spinach in a sieve and shake off the water."
+  }
+ },
+ "lettuce": {
+  "name": {
+   "ro": "salată verde",
+   "en": "lettuce"
+  },
+  "aisle": "produce",
+  "shelf": "Häuptelsalat / Eisbergsalat / Römersalat",
+  "prep": {
+   "ro": "Spală salata frunză cu frunză și rupe-o cu mâna în bucăți cât o carte de joc.",
+   "en": "Wash the lettuce leaf by leaf and tear it by hand into playing-card-sized pieces."
+  }
+ },
+ "carrot": {
+  "name": {
+   "ro": "morcov",
+   "en": "carrot"
+  },
+  "aisle": "produce",
+  "shelf": "Karotten",
+  "prep": {
+   "ro": "Curăță morcovul și rade-l pe partea cu găuri mari a răzătoarei.",
+   "en": "Peel the carrot and grate it on the large holes of the grater."
+  }
+ },
+ "baby_carrots": {
+  "name": {
+   "ro": "morcovi baby",
+   "en": "baby carrots"
+  },
+  "aisle": "produce",
+  "shelf": "Baby-Karotten",
+  "prep": {
+   "ro": "Spală morcovii baby; pe cei mai groși taie-i în jumătate pe lung.",
+   "en": "Rinse the baby carrots; halve the thicker ones lengthways."
+  }
+ },
+ "radishes": {
+  "name": {
+   "ro": "ridichi",
+   "en": "radishes"
+  },
+  "aisle": "produce",
+  "shelf": "Radieschen",
+  "prep": {
+   "ro": "Taie codițele ridichilor și feliază-le subțire.",
+   "en": "Trim the radish ends and slice them thinly."
+  }
+ },
+ "broccoli": {
+  "name": {
+   "ro": "broccoli",
+   "en": "broccoli"
+  },
+  "aisle": "produce",
+  "shelf": "Brokkoli"
+ },
+ "zucchini": {
+  "name": {
+   "ro": "dovlecel",
+   "en": "zucchini"
+  },
+  "aisle": "produce",
+  "shelf": "Zucchini"
+ },
+ "green_beans": {
+  "name": {
+   "ro": "fasole verde (congelată e ok)",
+   "en": "green beans (frozen is fine)"
+  },
+  "aisle": "frozen",
+  "shelf": "Fisolen (TK)"
+ },
+ "cauliflower": {
+  "name": {
+   "ro": "conopidă",
+   "en": "cauliflower"
+  },
+  "aisle": "produce",
+  "shelf": "Karfiol"
+ },
+ "butter": {
+  "name": {
+   "ro": "unt",
+   "en": "butter"
+  },
+  "aisle": "dairy",
+  "shelf": "Butter"
+ },
+ "greek_yogurt": {
+  "name": {
+   "ro": "iaurt grecesc 2%",
+   "en": "Greek yogurt 2%"
+  },
+  "aisle": "dairy",
+  "shelf": "Griechisches Joghurt / Joghurt griechischer Art (Lidl: Milbona)"
+ },
+ "light_mayo": {
+  "name": {
+   "ro": "maioneză light",
+   "en": "light mayonnaise"
+  },
+  "aisle": "pantry",
+  "shelf": "Mayonnaise light"
+ },
+ "light_feta": {
+  "name": {
+   "ro": "feta / telemea light",
+   "en": "light feta"
+  },
+  "aisle": "dairy",
+  "shelf": "Feta light / Schafkäse light (Lidl: Eridanous)"
+ },
+ "eggs": {
+  "name": {
+   "ro": "ouă",
+   "en": "eggs"
+  },
+  "aisle": "dairy",
+  "shelf": "Eier"
+ },
+ "light_cheese": {
+  "name": {
+   "ro": "cașcaval light",
+   "en": "light cheese"
+  },
+  "aisle": "dairy",
+  "shelf": "Gouda light"
+ },
+ "cottage_cheese": {
+  "name": {
+   "ro": "brânză de vaci",
+   "en": "cottage cheese"
+  },
+  "aisle": "dairy",
+  "shelf": "Hüttenkäse (körniger Frischkäse)"
+ },
+ "olive_oil": {
+  "name": {
+   "ro": "ulei de măsline",
+   "en": "olive oil"
+  },
+  "aisle": "pantry",
+  "shelf": "Olivenöl"
+ },
+ "salt": {
+  "name": {
+   "ro": "sare",
+   "en": "salt"
+  },
+  "aisle": "pantry",
+  "shelf": "Salz"
+ },
+ "sweet_paprika": {
+  "name": {
+   "ro": "boia dulce",
+   "en": "sweet paprika"
+  },
+  "aisle": "pantry",
+  "shelf": "Paprikapulver edelsüß"
+ },
+ "smoked_paprika": {
+  "name": {
+   "ro": "boia afumată (dulce)",
+   "en": "smoked paprika (mild)"
+  },
+  "aisle": "pantry",
+  "shelf": "Paprika geräuchert, mild"
+ },
+ "cumin": {
+  "name": {
+   "ro": "chimen",
+   "en": "cumin"
+  },
+  "aisle": "pantry",
+  "shelf": "Kreuzkümmel"
+ },
+ "garlic_powder": {
+  "name": {
+   "ro": "usturoi pudră",
+   "en": "garlic powder"
+  },
+  "aisle": "pantry",
+  "shelf": "Knoblauchpulver",
+  "irritant": "garlic"
+ },
+ "oregano": {
+  "name": {
+   "ro": "oregano",
+   "en": "oregano"
+  },
+  "aisle": "pantry",
+  "shelf": "Oregano"
+ },
+ "thyme": {
+  "name": {
+   "ro": "cimbru",
+   "en": "thyme"
+  },
+  "aisle": "pantry",
+  "shelf": "Thymian"
+ },
+ "rosemary": {
+  "name": {
+   "ro": "rozmarin",
+   "en": "rosemary"
+  },
+  "aisle": "pantry",
+  "shelf": "Rosmarin"
+ },
+ "mustard": {
+  "name": {
+   "ro": "muștar",
+   "en": "mustard"
+  },
+  "aisle": "pantry",
+  "shelf": "Senf (mittelscharf / Dijon)",
+  "irritant": "mustard"
+ },
+ "balsamic": {
+  "name": {
+   "ro": "oțet balsamic",
+   "en": "balsamic vinegar"
+  },
+  "aisle": "pantry",
+  "shelf": "Aceto Balsamico",
+  "irritant": "vinegar"
+ },
+ "flour": {
+  "name": {
+   "ro": "făină albă (tip 480)",
+   "en": "plain flour"
+  },
+  "aisle": "pantry",
+  "shelf": "Weizenmehl glatt (Type 480)"
+ },
+ "wholegrain_flour": {
+  "name": {
+   "ro": "făină integrală",
+   "en": "wholegrain flour"
+  },
+  "aisle": "pantry",
+  "shelf": "Vollkornmehl"
+ },
+ "baking_powder": {
+  "name": {
+   "ro": "praf de copt",
+   "en": "baking powder"
+  },
+  "aisle": "pantry",
+  "shelf": "Backpulver"
+ },
+ "dry_yeast": {
+  "name": {
+   "ro": "drojdie uscată",
+   "en": "dry yeast"
+  },
+  "aisle": "pantry",
+  "shelf": "Trockengerm"
+ },
+ "sugar": {
+  "name": {
+   "ro": "zahăr",
+   "en": "sugar"
+  },
+  "aisle": "pantry",
+  "shelf": "Zucker"
+ },
+ "water": {
+  "name": {
+   "ro": "apă",
+   "en": "water"
+  },
+  "aisle": "none",
+  "shelf": ""
+ }
+}
