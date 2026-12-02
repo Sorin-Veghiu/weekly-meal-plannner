@@ -1,0 +1,59 @@
+import type { Localized } from "./Localized";
+import { Quantity } from "./Quantity";
+import type { RecipeSeed, StepEntrySeed, OptionSeed } from "./SeedTypes";
+
+/** One choice for an ingredient slot. `itemId === null` means "leave it out". */
+export interface IngredientOption {
+  readonly itemId: string | null;
+  readonly quantity: Quantity;
+}
+
+export interface IngredientSlot {
+  readonly slot: string;
+  /** options[0] is the recipe's default (already reflux-friendly). */
+  readonly options: readonly IngredientOption[];
+}
+
+export const NO_SIDE = "none";
+
+/** Entity wrapping a recipe definition. Immutable; user changes live in RecipeVariant. */
+export class Recipe {
+  readonly slots: readonly IngredientSlot[];
+
+  constructor(private readonly seed: RecipeSeed) {
+    this.slots = seed.ingredients.map((ing) => {
+      const primary: OptionSeed = ing.omit ? { omit: true } : { item: ing.item, amount: ing.amount, unit: ing.unit };
+      const all = [primary, ...(ing.alts ?? [])];
+      return { slot: ing.slot, options: all.map((o) => Recipe.toOption(o, ing.amount ?? null, ing.unit ?? null)) };
+    });
+  }
+
+  private static toOption(o: OptionSeed, fallbackAmount: number | null, fallbackUnit: OptionSeed["unit"]): IngredientOption {
+    if (o.omit || !o.item) return { itemId: null, quantity: Quantity.toTaste() };
+    const amount = o.amount !== undefined ? o.amount : fallbackAmount;
+    const unit = o.unit !== undefined ? o.unit : fallbackUnit;
+    return { itemId: o.item, quantity: amount === null ? Quantity.toTaste() : Quantity.of(amount, unit ?? null) };
+  }
+
+  get id(): string { return this.seed.id; }
+  get title(): Localized { return this.seed.title; }
+  get source(): RecipeSeed["source"] { return this.seed.source; }
+  get baseMinutes(): number { return this.seed.minutes; }
+  get kcalPerServing(): number { return this.seed.kcalPerServing; }
+  get baseServings(): number { return this.seed.baseServings; }
+  get isFavourite(): boolean { return this.seed.favourite; }
+  get tags(): readonly string[] { return this.seed.tags ?? []; }
+  get steps(): readonly StepEntrySeed[] { return this.seed.steps; }
+  get suggestedSides(): readonly string[] { return this.seed.suggestedSides; }
+  get isBread(): boolean { return this.tags.includes("bread"); }
+
+  get protein(): RecipeSeed["protein"] { return this.seed.protein; }
+  get side(): RecipeSeed["side"] { return this.seed.side; }
+
+  get defaultProtein(): string | undefined { return this.seed.protein?.options[0]; }
+  get defaultSide(): string | undefined { return this.seed.side?.options[0]; }
+
+  slot(name: string): IngredientSlot | undefined {
+    return this.slots.find((s) => s.slot === name);
+  }
+}

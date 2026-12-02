@@ -1,0 +1,61 @@
+import { useState } from "react";
+import type { RecipeFilter } from "../../domain/RecipeQuery";
+import { useLang, useServices } from "../AppContext";
+
+const FILTERS: RecipeFilter[] = ["all", "fav", "chicken", "beef", "pork", "veg", "bread"];
+
+export function RecipesScreen() {
+  const s = useServices();
+  const { lang, t } = useLang();
+  const [q, setQ] = useState(() => sessionGet("q"));
+  const [f, setF] = useState<RecipeFilter>(() => (sessionGet("f") as RecipeFilter) || "all");
+  const label: Record<RecipeFilter, string> = { all: t.fAll, fav: t.fFav, chicken: t.fChicken, beef: t.fBeef, pork: t.fPork, veg: t.fVeg, bread: t.fBread };
+  const matches = s.recipes.search(q, f, lang);
+  const plan = s.plan.get();
+
+  return (
+    <>
+      <div className="search">
+        <input type="search" enterKeyHint="search" placeholder={t.search} aria-label={t.search} value={q}
+          onChange={(e) => { setQ(e.target.value); sessionSet("q", e.target.value); }} />
+      </div>
+      <div className="chips" role="tablist">
+        {FILTERS.map((k) => (
+          <button key={k} type="button" role="tab" aria-selected={f === k} className={`chip ${f === k ? "on" : ""}`}
+            onClick={() => { setF(k); sessionSet("f", k); }}>{label[k]}</button>
+        ))}
+      </div>
+      {matches.length === 0 && <p className="empty">{t.noResults}</p>}
+      <div className="grid">
+        {matches.map(({ resolved: r, viaOption }) => {
+          const days = plan.daysWith(r.recipe.id);
+          const names = r.ingredients.filter((i) => !i.omitted && i.kind !== "custom" && i.itemId && s.catalog.item(i.itemId).aisle !== "pantry")
+            .slice(0, 4).map((i) => s.catalog.itemName(i.itemId!, lang));
+          return (
+            <a key={r.recipe.id} className="card" href={`#/recipe/${r.recipe.id}`}>
+              {r.recipe.isFavourite && <span className="fav" aria-label={t.fFav}>★</span>}
+              <h3>{r.recipe.title[lang]}</h3>
+              <p className="sub">{names.join(" · ")}</p>
+              <div className="meta">
+                <span>⏱ {r.minutes} {t.min}</span>
+                <span>≈ {r.kcalPerServing} {t.kcal}</span>
+                {days.length > 0 && <span>{t.inPlan}: {days.map((d) => t.daysShort[d]).join(", ")}</span>}
+                {!r.variant.isPristine && <span className="mine">✎ {t.customized}</span>}
+                {s.recipes.hasIrritant(r) && <span className="warn" title={t.irritantFlag}>⚠</span>}
+              </div>
+              {viaOption && <span className="hit">{viaOption} — {t.asOption}</span>}
+            </a>
+          );
+        })}
+      </div>
+      <p className="small muted footnote">{t.storedLocal}</p>
+    </>
+  );
+}
+
+function sessionGet(k: string): string {
+  try { return sessionStorage.getItem(`wmp.${k}`) ?? ""; } catch { return ""; }
+}
+function sessionSet(k: string, v: string) {
+  try { sessionStorage.setItem(`wmp.${k}`, v); } catch { /* private mode */ }
+}

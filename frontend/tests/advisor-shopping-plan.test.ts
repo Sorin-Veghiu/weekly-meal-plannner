@@ -1,0 +1,105 @@
+import { describe, expect, it } from "vitest";
+import { DietaryAdvisor } from "../src/domain/DietaryAdvisor";
+import { GlossaryLinker } from "../src/domain/GlossaryLinker";
+import { MealPlan } from "../src/domain/MealPlan";
+import { RecipeQuery } from "../src/domain/RecipeQuery";
+import { RecipeVariant } from "../src/domain/RecipeVariant";
+import { ShelfNameResolver } from "../src/domain/ShelfNameResolver";
+import { ShoppingListBuilder } from "../src/domain/ShoppingListBuilder";
+import { catalog, resolver } from "./helpers";
+
+const advisor = new DietaryAdvisor(catalog);
+const builder = new ShoppingListBuilder(catalog, new ShelfNameResolver(catalog));
+
+describe("DietaryAdvisor", () => {
+  it("lists triggers avoided by default and none present", () => {
+    const o = advisor.observe(resolver.resolve(catalog.recipe("r1"), RecipeVariant.empty("r1")), "en");
+    expect(o.present).toEqual([]);
+    const tags = o.avoided.map((a) => a.tag);
+    expect(tags).toEqual(expect.arrayContaining(["citrus", "garlic", "onion"]));
+    expect(o.intro).toMatch(/reflux/);
+  });
+
+  it("warns when the user adds a trigger back", () => {
+    const r = resolver.resolve(catalog.recipe("r1"), RecipeVariant.empty("r1").withChoice("lime", 1));
+    const o = advisor.observe(r, "ro");
+    expect(o.present.map((p) => p.tag)).toContain("citrus");
+    expect(o.avoided.map((p) => p.tag)).not.toContain("citrus");
+    expect(advisor.hasIrritant(r)).toBe(true);
+  });
+});
+
+describe("ShoppingListBuilder", () => {
+  it("sums the same item across recipes and keeps different units apart", () => {
+    const a = resolver.resolve(catalog.recipe("r3"), RecipeVariant.empty("r3"), 2); // yogurt 80 g
+    const b = resolver.resolve(catalog.recipe("r4"), RecipeVariant.empty("r4"), 4); // yogurt 160 g
+    const lines = builder.build([a, b], "en");
+    const yogurt = lines.find((l) => l.key === "greek_yogurt")!;
+    expect(yogurt.quantities).toEqual(["240 g"]);
+    expect(yogurt.shelf).toMatch(/Joghurt/);
+    expect(yogurt.usedIn).toHaveLength(2);
+  });
+
+  it("skips omitted items and tap water, includes custom ones", () => {
+    const v = RecipeVariant.empty("r1").withCustom({ id: "c1", name: "Avocado", amount: 1, unit: "pc" });
+    const lines = builder.build([resolver.resolve(catalog.recipe("r1"), v)], "en");
+    expect(lines.some((l) => l.key === "lime")).toBe(false);
+    expect(lines.some((l) => l.name === "Avocado")).toBe(true);
+    const bread = builder.build([resolver.resolve(catalog.recipe("r12"), RecipeVariant.empty("r12"))], "en");
+    expect(bread.some((l) => l.key === "water")).toBe(false);
+  });
+
+  it("puts pantry staples last", () => {
+    const lines = builder.build([resolver.resolve(catalog.recipe("r4"), RecipeVariant.empty("r4"))], "en");
+    const firstPantry = lines.findIndex((l) => l.pantry);
+    expect(firstPantry).toBeGreaterThan(0);
+    expect(lines.slice(firstPantry).every((l) => l.pantry)).toBe(true);
+    expect(lines.find((l) => l.key === "salt")!.quantities).toEqual(["to taste"]);
+  });
+});
+
+describe("MealPlan", () => {
+  it("assigns, changes servings, toggles checks and is immutable", () => {
+    const p0 = MealPlan.empty();
+    const p1 = p0.assign(0, "r1", 2).assign(3, "r1", 4).withServings(3, 3).toggleChecked("salt");
+    expect(p0.filledCount).toBe(0);
+    expect(p1.daysWith("r1")).toEqual([0, 3]);
+    expect(p1.entry(3)!.servings).toBe(3);
+    expect(p1.isChecked("salt")).toBe(true);
+    expect(p1.toggleChecked("salt").isChecked("salt")).toBe(false);
+    expect(() => p0.assign(7, "r1", 2)).toThrow(RangeError);
+  });
+});
+
+describe("RecipeQuery", () => {
+  const all = catalog.recipes.map((r) => resolver.resolve(r, RecipeVariant.empty(r.id)));
+  const q = new RecipeQuery(catalog);
+  it("finds by ingredient in either language, without diacritics", () => {
+    expect(q.run(all, "iaurt", "all", "ro").length).toBeGreaterThan(3);
+    expect(q.run(all, "marar", "all", "ro").length).toBeGreaterThan(0);
+  });
+  it("marks matches that come only from an alternative", () => {
+    const m = q.run(all, "turkey steak", "all", "en");
+    expect(m.map((x) => x.resolved.recipe.id)).toContain("r9");
+    expect(m.find((x) => x.resolved.recipe.id === "r9")!.viaOption).toBe("turkey steak");
+  });
+  it("filters by category", () => {
+    expect(q.run(all, "", "bread", "en").map((m) => m.resolved.recipe.id)).toEqual(["r11", "r12"]);
+    expect(q.run(all, "", "veg", "en").map((m) => m.resolved.recipe.id)).toEqual(["r10"]);
+    expect(q.run(all, "", "beef", "en").length).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe("GlossaryLinker", () => {
+  const g = new GlossaryLinker(catalog.glossary);
+  it("links the first occurrence of a term, extending to the whole word", () => {
+    const segs = g.link("Rumenește carnea, apoi rumenește iar.", "ro");
+    const linked = segs.filter((s) => s.termId);
+    expect(linked).toHaveLength(1);
+    expect(linked[0].text).toBe("Rumenește");
+    expect(segs.map((s) => s.text).join("")).toBe("Rumenește carnea, apoi rumenește iar.");
+  });
+  it("does not match inside other words", () => {
+    expect(g.link("The interest rate", "en").some((s) => s.termId === "rest")).toBe(false);
+  });
+});

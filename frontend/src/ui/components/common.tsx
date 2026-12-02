@@ -1,0 +1,115 @@
+import { useEffect, useState, type ReactNode } from "react";
+import type { Localized } from "../../domain/Localized";
+import { HEAT_SETTINGS, type RenderedStep } from "../../domain/Step";
+import { useLang, useServices } from "../AppContext";
+import { beep, formatMs, useCountdown } from "../hooks";
+
+export function Stepper({ value, min, max, onChange, label }: { value: number; min: number; max: number; onChange: (n: number) => void; label: string }) {
+  return (
+    <div className="stepper" role="group" aria-label={label}>
+      <button type="button" aria-label="−" disabled={value <= min} onClick={() => onChange(value - 1)}>−</button>
+      <output aria-live="polite">{value}</output>
+      <button type="button" aria-label="+" disabled={value >= max} onClick={() => onChange(value + 1)}>+</button>
+    </div>
+  );
+}
+
+export function Segmented<T extends string>({ options, value, onChange, label }: {
+  options: { value: T; label: string }[]; value: T; onChange: (v: T) => void; label: string;
+}) {
+  return (
+    <div className="seg" role="radiogroup" aria-label={label}>
+      {options.map((o) => (
+        <button key={o.value} type="button" role="radio" aria-checked={o.value === value}
+          className={o.value === value ? "on" : ""} onClick={() => onChange(o.value)}>{o.label}</button>
+      ))}
+    </div>
+  );
+}
+
+/** Text with cooking terms underlined; tapping one explains it. */
+export function GlossaryText({ text }: { text: string }) {
+  const s = useServices();
+  const { lang, t } = useLang();
+  const [open, setOpen] = useState<string | null>(null);
+  const term = open ? s.catalog.glossary.find((g) => g.id === open) : undefined;
+  return (
+    <>
+      {s.glossary.link(text, lang).map((seg, i) =>
+        seg.termId
+          ? <button key={i} type="button" className="term" onClick={() => setOpen(seg.termId!)}>{seg.text}</button>
+          : <span key={i}>{seg.text}</span>
+      )}
+      {term && (
+        <Modal onClose={() => setOpen(null)} title={`${t.glossary}: ${term.term[lang]}`}>
+          <p>{term.def[lang]}</p>
+        </Modal>
+      )}
+    </>
+  );
+}
+
+export function Modal({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) {
+  const { t } = useLang();
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    addEventListener("keydown", k);
+    return () => removeEventListener("keydown", k);
+  }, [onClose]);
+  return (
+    <div className="modal-back" onClick={onClose}>
+      <div className="modal" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
+        <h3>{title}</h3>
+        {children}
+        <button type="button" className="btn ghost" onClick={onClose}>{t.dismiss}</button>
+      </div>
+    </div>
+  );
+}
+
+export function Timer({ minutes, big = false }: { minutes: number; big?: boolean }) {
+  const { t } = useLang();
+  const [rang, setRang] = useState(false);
+  const c = useCountdown(() => { setRang(true); beep(); });
+  if (c.leftMs === null) {
+    return <button type="button" className={`btn timer ${big ? "big" : ""}`} onClick={() => { setRang(false); c.start(minutes); }}>⏱ {t.timer}: {minutes} {t.min}</button>;
+  }
+  return (
+    <div className={`timer-box ${rang ? "rang" : ""} ${big ? "big" : ""}`} role="timer" aria-live="polite">
+      <strong>{rang && c.leftMs === 0 ? t.timerDone : `${t.timerRunning} ${formatMs(c.leftMs)}`}</strong>
+      <div className="row">
+        {c.running ? <button type="button" className="btn ghost" onClick={c.pause}>{t.pause}</button>
+          : c.leftMs > 0 && <button type="button" className="btn ghost" onClick={c.resume}>{t.resume}</button>}
+        <button type="button" className="btn ghost" onClick={() => { setRang(false); c.reset(); }}>{t.reset}</button>
+      </div>
+    </div>
+  );
+}
+
+export function StepDetails({ step, big = false }: { step: RenderedStep; big?: boolean }) {
+  const { lang, t } = useLang();
+  const heat = step.heat ? HEAT_SETTINGS[step.heat] : undefined;
+  return (
+    <div className={`step-details ${big ? "big" : ""}`}>
+      {(heat || step.ovenC) && (
+        <div className="badges">
+          {heat && <span className="badge heat">🔥 {heat.label[lang]} · {t.hob} {heat.hob}</span>}
+          {step.ovenC && <span className="badge oven">♨ {t.oven} {step.ovenC}°C</span>}
+        </div>
+      )}
+      <p className="step-text"><GlossaryText text={step.text} /></p>
+      {step.edited && <p className="small muted">✎ {t.editedBadge}</p>}
+      {step.tools.length > 0 && <p className="small"><b>{t.tools}:</b> {step.tools.join(", ")}</p>}
+      {step.done && <p className="cue done"><b>✓ {t.doneWhen}:</b> <GlossaryText text={step.done} /></p>}
+      {step.why && <p className="cue why"><b>💡 {t.why}:</b> {step.why}</p>}
+      {step.safety && <p className="cue safety"><b>⚠ {t.safety}:</b> {step.safety}</p>}
+      {step.timerMin && <Timer minutes={step.timerMin} big={big} />}
+    </div>
+  );
+}
+
+export function Toast({ message }: { message: string }) {
+  return <div className={`toast ${message ? "on" : ""}`} role="status" aria-live="polite">{message}</div>;
+}
+
+export const pick = (l: Localized, lang: "ro" | "en") => l[lang];
