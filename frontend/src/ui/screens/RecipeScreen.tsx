@@ -1,3 +1,4 @@
+import { dayOf, mealOf, slotOf } from "../../domain/MealPlan";
 import { useState } from "react";
 import { Quantity, type Unit } from "../../domain/Quantity";
 import { MAX_SERVINGS, MIN_SERVINGS, type ResolvedIngredient } from "../../domain/RecipeResolver";
@@ -7,15 +8,16 @@ import { useLang, useServices } from "../AppContext";
 import { GlossaryText, Modal, Segmented, StepDetails, Stepper, Toast } from "../components/common";
 import { useToast, type Route } from "../hooks";
 
-export function RecipeScreen({ id, day, go }: { id: string; day?: number; go: (r: Route) => void }) {
+export function RecipeScreen({ id, slot, go }: { id: string; slot?: number; go: (r: Route) => void }) {
   const s = useServices();
   const { lang, t } = useLang();
   const [editing, setEditing] = useState(false);
+  const [meal, setMeal] = useState(2);
   const [toast, showToast] = useToast();
   if (!s.catalog.hasRecipe(id)) return <p className="empty">404</p>;
 
   const plan = s.plan.get();
-  const planEntry = day !== undefined ? plan.entry(day) : null;
+  const planEntry = slot !== undefined ? plan.entry(slot) : null;
   const r = s.recipes.resolve(id, planEntry?.recipeId === id ? planEntry.servings : undefined);
   const steps = s.recipes.steps(r, lang);
   const obs = s.recipes.observation(r, lang);
@@ -24,7 +26,7 @@ export function RecipeScreen({ id, day, go }: { id: string; day?: number; go: (r
   const update = (fn: Parameters<typeof s.variants.update>[1]) => s.variants.update(id, fn);
 
   const setServings = (n: number) => {
-    if (planEntry?.recipeId === id && day !== undefined) s.plan.setServings(day, n);
+    if (planEntry?.recipeId === id && slot !== undefined) s.plan.setServings(slot, n);
     else update((v) => v.withServings(n));
   };
 
@@ -33,10 +35,10 @@ export function RecipeScreen({ id, day, go }: { id: string; day?: number; go: (r
       <div className="detail-bar">
         <button type="button" className="btn ghost" onClick={() => history.length > 1 ? history.back() : go({ name: "recipes" })}>← {t.back}</button>
         <span className="spacer" />
-        <button type="button" className="btn" onClick={() => go({ name: "cook", id, day })}>▶ {t.startCooking}</button>
+        <button type="button" className="btn" onClick={() => go({ name: "cook", id, slot })}>▶ {t.startCooking}</button>
       </div>
 
-      <p className="small muted">{recipe.source === "I" ? t.sourceI : recipe.source === "T" ? t.sourceT : t.sourceX}{day !== undefined ? ` · ${t.days[day]}` : ""}</p>
+      <p className="small muted">{recipe.source === "I" ? t.sourceI : recipe.source === "T" ? t.sourceT : t.sourceX}{slot !== undefined ? ` · ${t.days[dayOf(slot)]}, ${t.meals[mealOf(slot)].toLowerCase()}` : ""}</p>
       <h2>{recipe.title[lang]}</h2>
       <div className="meta"><span>⏱ {r.minutes} {t.min}</span><span>≈ {r.kcalPerServing} {t.kcal}</span></div>
 
@@ -52,13 +54,19 @@ export function RecipeScreen({ id, day, go }: { id: string; day?: number; go: (r
             <Segmented label={t.side} value={r.sideId!} onChange={(v) => update((x) => x.withSide(v))}
               options={recipe.side.options.map((o) => ({ value: o, label: o === NO_SIDE ? t.none : name(o) }))} /></div>
         )}
-        {day === undefined && (
+        {slot === undefined && (
           <div><h4>{t.addToPlan}</h4>
+            <div className="seg" role="group" aria-label={t.meal}>
+              {t.meals.map((m, k) => (
+                <button key={k} type="button" aria-pressed={meal === k} className={meal === k ? "on" : ""} onClick={() => setMeal(k)}>{m}</button>
+              ))}
+            </div>
             <div className="days">
               {t.daysShort.map((d, i) => {
-                const on = plan.entry(i)?.recipeId === id;
-                return <button key={i} type="button" aria-pressed={on} aria-label={t.days[i]} className={on ? "on" : ""}
-                  onClick={() => { s.plan.toggleDay(i, id, r.servings); showToast(on ? t.removed : `${t.added}: ${t.days[i]}`); }}>{d}</button>;
+                const at = slotOf(i, meal);
+                const on = plan.entry(at)?.recipeId === id;
+                return <button key={i} type="button" aria-pressed={on} aria-label={`${t.days[i]}, ${t.meals[meal]}`} className={on ? "on" : ""}
+                  onClick={() => { s.plan.toggleSlot(at, id, r.servings); showToast(on ? t.removed : `${t.added}: ${t.days[i]}, ${t.meals[meal].toLowerCase()}`); }}>{d}</button>;
               })}
             </div></div>
         )}
@@ -90,7 +98,7 @@ export function RecipeScreen({ id, day, go }: { id: string; day?: number; go: (r
       <ol className="steps">
         {steps.map((st, i) => <StepItem key={st.key} step={st} index={i} recipeId={id} />)}
       </ol>
-      <button type="button" className="btn wide" onClick={() => go({ name: "cook", id, day })}>▶ {t.startCooking}</button>
+      <button type="button" className="btn wide" onClick={() => go({ name: "cook", id, slot })}>▶ {t.startCooking}</button>
 
       {recipe.suggestedSides.length > 0 && (
         <>

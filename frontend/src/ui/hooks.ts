@@ -1,18 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { SLOTS } from "../domain/MealPlan";
 
 export type Route =
   | { name: "recipes" } | { name: "plan" } | { name: "shop" } | { name: "settings" }
-  | { name: "recipe"; id: string; day?: number }
-  | { name: "cook"; id: string; day?: number };
+  | { name: "recipe"; id: string; slot?: number }
+  | { name: "cook"; id: string; slot?: number };
 
 export function parseRoute(hash: string): Route {
   const [path, query] = hash.replace(/^#\/?/, "").split("?");
   const parts = path.split("/").filter(Boolean);
-  const day = query ? Number(new URLSearchParams(query).get("day")) : NaN;
-  const d = Number.isInteger(day) && day >= 0 && day < 7 ? day : undefined;
+  const raw = query ? new URLSearchParams(query).get("slot") : null;
+  const n = raw === null ? NaN : Number(raw);
+  const d = Number.isInteger(n) && n >= 0 && n < SLOTS ? n : undefined;
   switch (parts[0]) {
-    case "recipe": return parts[1] ? { name: "recipe", id: parts[1], day: d } : { name: "recipes" };
-    case "cook": return parts[1] ? { name: "cook", id: parts[1], day: d } : { name: "recipes" };
+    case "recipe": return parts[1] ? { name: "recipe", id: parts[1], slot: d } : { name: "recipes" };
+    case "cook": return parts[1] ? { name: "cook", id: parts[1], slot: d } : { name: "recipes" };
     case "plan": return { name: "plan" };
     case "shop": return { name: "shop" };
     case "settings": return { name: "settings" };
@@ -21,7 +23,7 @@ export function parseRoute(hash: string): Route {
 }
 
 export function routeHref(r: Route): string {
-  const q = "day" in r && r.day !== undefined ? `?day=${r.day}` : "";
+  const q = "slot" in r && r.slot !== undefined ? `?slot=${r.slot}` : "";
   switch (r.name) {
     case "recipe": return `#/recipe/${r.id}${q}`;
     case "cook": return `#/cook/${r.id}${q}`;

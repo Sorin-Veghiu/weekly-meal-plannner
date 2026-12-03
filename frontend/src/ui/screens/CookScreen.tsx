@@ -4,7 +4,7 @@ import { StepDetails } from "../components/common";
 import { useWakeLock, type Route } from "../hooks";
 
 /** One step per screen, big text, swipe or tap to move, screen kept awake. */
-export function CookScreen({ id, day, go }: { id: string; day?: number; go: (r: Route) => void }) {
+export function CookScreen({ id, slot, go }: { id: string; slot?: number; go: (r: Route) => void }) {
   const s = useServices();
   const { lang, t } = useLang();
   const [i, setI] = useState(0);
@@ -12,13 +12,13 @@ export function CookScreen({ id, day, go }: { id: string; day?: number; go: (r: 
   useWakeLock(true);
   if (!s.catalog.hasRecipe(id)) return null;
 
-  const entry = day !== undefined ? s.plan.get().entry(day) : null;
+  const entry = slot !== undefined ? s.plan.get().entry(slot) : null;
   const r = s.recipes.resolve(id, entry?.recipeId === id ? entry.servings : undefined);
   const steps = s.recipes.steps(r, lang);
   const idx = Math.min(i, steps.length - 1);
   const step = steps[idx];
   const last = idx === steps.length - 1;
-  const exit = () => go({ name: "recipe", id, day });
+  const exit = () => go({ name: "recipe", id, slot });
 
   return (
     <div className="cook"

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DietaryAdvisor } from "../src/domain/DietaryAdvisor";
 import { GlossaryLinker } from "../src/domain/GlossaryLinker";
-import { MealPlan } from "../src/domain/MealPlan";
+import { MealPlan, slotOf } from "../src/domain/MealPlan";
 import { RecipeQuery } from "../src/domain/RecipeQuery";
 import { RecipeVariant } from "../src/domain/RecipeVariant";
 import { ShelfNameResolver } from "../src/domain/ShelfNameResolver";
@@ -63,11 +63,11 @@ describe("MealPlan", () => {
     const p0 = MealPlan.empty();
     const p1 = p0.assign(0, "r1", 2).assign(3, "r1", 4).withServings(3, 3).toggleChecked("salt");
     expect(p0.filledCount).toBe(0);
-    expect(p1.daysWith("r1")).toEqual([0, 3]);
+    expect(p1.slotsWith("r1")).toEqual([0, 3]);
     expect(p1.entry(3)!.servings).toBe(3);
     expect(p1.isChecked("salt")).toBe(true);
     expect(p1.toggleChecked("salt").isChecked("salt")).toBe(false);
-    expect(() => p0.assign(7, "r1", 2)).toThrow(RangeError);
+    expect(() => p0.assign(21, "r1", 2)).toThrow(RangeError);
   });
 });
 
@@ -101,5 +101,21 @@ describe("GlossaryLinker", () => {
   });
   it("does not match inside other words", () => {
     expect(g.link("The interest rate", "en").some((s) => s.termId === "rest")).toBe(false);
+  });
+
+  it("keeps breakfast, lunch and dinner of one day apart", () => {
+    const p = MealPlan.empty().assign(slotOf(1, 0), "r1", 2).assign(slotOf(1, 2), "r2", 3);
+    expect(p.entry(slotOf(1, 1))).toBeNull();
+    expect(p.entry(slotOf(1, 0))!.recipeId).toBe("r1");
+    expect(p.slotsWith("r2")).toEqual([slotOf(1, 2)]);
+    expect(p.filledCount).toBe(2);
+  });
+
+  it("moves a legacy one-dinner-per-day plan to the dinner slots", () => {
+    const legacy = MealPlan.fromJSON({ entries: [{ recipeId: "r1", servings: 2 }, null, { recipeId: "r2", servings: 4 }, null, null, null, null], checked: {} });
+    expect(legacy.entry(slotOf(0, 2))!.recipeId).toBe("r1");
+    expect(legacy.entry(slotOf(2, 2))!.recipeId).toBe("r2");
+    expect(legacy.entry(slotOf(0, 0))).toBeNull();
+    expect(MealPlan.fromJSON(legacy.toJSON()).filledCount).toBe(2);
   });
 });

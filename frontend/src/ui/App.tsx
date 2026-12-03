@@ -27,7 +27,7 @@ export function App() {
     return () => { removeEventListener("online", on); document.removeEventListener("visibilitychange", vis); };
   }, [s]);
 
-  if (route.name === "cook") return <main className="cook-main"><CookScreen id={route.id} day={route.day} go={go} /></main>;
+  if (route.name === "cook") return <main className="cook-main"><CookScreen id={route.id} slot={route.slot} go={go} /></main>;
 
   const tabOf = (r: Route) => (r.name === "recipe" ? "recipes" : r.name);
   const label = { recipes: t.tabRecipes, plan: t.tabPlan, shop: t.tabShop, settings: t.tabSettings };
@@ -49,7 +49,7 @@ export function App() {
       <InstallHint />
       <main>
         {route.name === "recipes" && <RecipesScreen />}
-        {route.name === "recipe" && <RecipeScreen id={route.id} day={route.day} go={go} />}
+        {route.name === "recipe" && <RecipeScreen id={route.id} slot={route.slot} go={go} />}
         {route.name === "plan" && <PlanScreen go={go} />}
         {route.name === "shop" && <ShoppingScreen />}
         {route.name === "settings" && <SettingsScreen />}
