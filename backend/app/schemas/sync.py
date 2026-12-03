@@ -2,7 +2,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-DocumentKind = Literal["variant", "plan", "prefs"]
+DocumentKind = Literal["variant", "plan", "prefs", "recipe"]
 
 
 class Document(BaseModel):

@@ -3,15 +3,18 @@ import { dayOf, mealOf } from "../../domain/MealPlan";
 import type { RecipeFilter } from "../../domain/RecipeQuery";
 import { useLang, useServices } from "../AppContext";
 
-const FILTERS: RecipeFilter[] = ["all", "fav", "chicken", "beef", "pork", "veg", "bread"];
+const FILTERS: RecipeFilter[] = ["all", "fav", "chicken", "beef", "pork", "veg", "bread", "mine"];
 
 export function RecipesScreen() {
   const s = useServices();
   const { lang, t } = useLang();
   const [q, setQ] = useState(() => sessionGet("q"));
   const [f, setF] = useState<RecipeFilter>(() => (sessionGet("f") as RecipeFilter) || "all");
-  const label: Record<RecipeFilter, string> = { all: t.fAll, fav: t.fFav, chicken: t.fChicken, beef: t.fBeef, pork: t.fPork, veg: t.fVeg, bread: t.fBread };
-  const matches = s.recipes.search(q, f, lang);
+  const label: Record<RecipeFilter, string> = { all: t.fAll, fav: t.fFav, chicken: t.fChicken, beef: t.fBeef, pork: t.fPork, veg: t.fVeg, bread: t.fBread, mine: t.fMine };
+  const hasMine = s.catalog.recipes.some((r) => r.isUser);
+  // the "mine" chip only exists while you have own recipes; don't strand the list on a filter that cannot be left
+  const active: RecipeFilter = f === "mine" && !hasMine ? "all" : f;
+  const matches = s.recipes.search(q, active, lang);
   const plan = s.plan.get();
 
   return (
@@ -21,8 +24,8 @@ export function RecipesScreen() {
           onChange={(e) => { setQ(e.target.value); sessionSet("q", e.target.value); }} />
       </div>
       <div className="chips" role="tablist">
-        {FILTERS.map((k) => (
-          <button key={k} type="button" role="tab" aria-selected={f === k} className={`chip ${f === k ? "on" : ""}`}
+        {FILTERS.filter((k) => k !== "mine" || hasMine).map((k) => (
+          <button key={k} type="button" role="tab" aria-selected={active === k} className={`chip ${active === k ? "on" : ""}`}
             onClick={() => { setF(k); sessionSet("f", k); }}>{label[k]}</button>
         ))}
       </div>
@@ -39,7 +42,7 @@ export function RecipesScreen() {
               <p className="sub">{names.join(" · ")}</p>
               <div className="meta">
                 <span>⏱ {r.minutes} {t.min}</span>
-                <span>≈ {r.kcalPerServing} {t.kcal}</span>
+                {r.kcalPerServing > 0 && <span>≈ {r.kcalPerServing} {t.kcal}</span>}
                 {slots.length > 0 && <span>{t.inPlan}: {slots.map((x) => `${t.daysShort[dayOf(x)]} ${t.meals[mealOf(x)].toLowerCase()}`).join(", ")}</span>}
                 {!r.variant.isPristine && <span className="mine">✎ {t.customized}</span>}
                 {s.recipes.hasIrritant(r) && <span className="warn" title={t.irritantFlag}>⚠</span>}
@@ -49,6 +52,7 @@ export function RecipesScreen() {
           );
         })}
       </div>
+      <a className="btn wide" href="#/import">+ {t.importTitle}</a>
       <p className="small muted footnote">{t.storedLocal}</p>
     </>
   );

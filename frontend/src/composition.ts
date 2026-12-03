@@ -4,12 +4,14 @@
  */
 import { ChangeNotifier } from "./application/ChangeNotifier";
 import { type Clock, type PersistentDocumentStore, type SyncGateway, systemClock } from "./application/ports";
-import { PlanService, PreferencesService, RecipeService, ShoppingService, VariantService } from "./application/services";
+import { PlanService, PreferencesService, RecipeService, ShoppingService, UserRecipeService, VariantService } from "./application/services";
 import { BackupService, SyncService } from "./application/SyncService";
 import { Catalog } from "./domain/Catalog";
 import { CookingMethodRegistry } from "./domain/cooking/CookingMethodRegistry";
 import { DietaryAdvisor } from "./domain/DietaryAdvisor";
 import { GlossaryLinker } from "./domain/GlossaryLinker";
+import { RecipeTextParser } from "./domain/RecipeTextParser";
+import { UserRecipeBuilder } from "./domain/UserRecipeBuilder";
 import { RecipeQuery } from "./domain/RecipeQuery";
 import { RecipeResolver } from "./domain/RecipeResolver";
 import { ShelfNameResolver } from "./domain/ShelfNameResolver";
@@ -18,7 +20,7 @@ import { StepRenderer } from "./domain/StepRenderer";
 import type { SeedBundle } from "./domain/SeedTypes";
 import { HttpSyncGateway } from "./infrastructure/http/HttpSyncGateway";
 import { DocumentCache } from "./infrastructure/storage/DocumentCache";
-import { DocumentPlanStore, DocumentPreferencesStore, DocumentSyncSettingsStore, DocumentVariantRepository } from "./infrastructure/storage/DocumentRepositories";
+import { DocumentPlanStore, DocumentPreferencesStore, DocumentSyncSettingsStore, DocumentUserRecipeStore, DocumentVariantRepository } from "./infrastructure/storage/DocumentRepositories";
 
 export interface AppServices {
   catalog: Catalog;
@@ -31,6 +33,7 @@ export interface AppServices {
   sync: SyncService;
   backup: BackupService;
   glossary: GlossaryLinker;
+  userRecipes: UserRecipeService;
 }
 
 export interface CompositionOptions {
@@ -43,9 +46,10 @@ export interface CompositionOptions {
 
 export async function compose(o: CompositionOptions): Promise<AppServices> {
   const clock = o.clock ?? systemClock;
-  const catalog = new Catalog(o.seed);
   const notifier = new ChangeNotifier();
   const cache = await DocumentCache.open(o.store, clock);
+  const userRecipeStore = new DocumentUserRecipeStore(cache);
+  const catalog = new Catalog(o.seed, userRecipeStore);
 
   const variantRepo = new DocumentVariantRepository(cache);
   const planStore = new DocumentPlanStore(cache);
@@ -65,6 +69,7 @@ export async function compose(o: CompositionOptions): Promise<AppServices> {
     prefs: new PreferencesService(prefsStore, notifier),
     sync: new SyncService(cache, o.gateway ?? new HttpSyncGateway(), new DocumentSyncSettingsStore(cache), notifier, clock),
     backup: new BackupService(cache, notifier, clock),
-    glossary: new GlossaryLinker(catalog.glossary)
+    glossary: new GlossaryLinker(catalog.glossary),
+    userRecipes: new UserRecipeService(userRecipeStore, new UserRecipeBuilder(catalog, new RecipeTextParser()), notifier)
   };
 }

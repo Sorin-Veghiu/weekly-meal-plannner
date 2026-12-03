@@ -10,7 +10,8 @@ import type { ShoppingLine, ShoppingListBuilder } from "../domain/ShoppingListBu
 import type { RenderedStep } from "../domain/Step";
 import type { StepRenderer } from "../domain/StepRenderer";
 import type { ChangeNotifier } from "./ChangeNotifier";
-import type { PlanStore, PreferencesStore, VariantReader, VariantRepository } from "./ports";
+import type { PlanStore, PreferencesStore, UserRecipeStore, VariantReader, VariantRepository } from "./ports";
+import type { RecipeDraft, UserRecipeBuilder } from "../domain/UserRecipeBuilder";
 
 /** Read side for recipes: browsing, searching, opening one with your edits applied. */
 export class RecipeService {
@@ -114,6 +115,41 @@ export class PreferencesService {
   get(): Preferences { return this.store.get(); }
   update(fn: (p: Preferences) => Preferences): void {
     this.store.save(fn(this.store.get()));
+    this.notifier.notify();
+  }
+}
+
+/** Adds recipes the user pasted in, and removes them again. */
+export class UserRecipeService {
+  constructor(
+    private readonly store: UserRecipeStore,
+    private readonly builder: UserRecipeBuilder,
+    private readonly notifier: ChangeNotifier,
+    private readonly newId: () => string = () => `u-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
+  ) {}
+
+  /** Read pasted text into an editable draft. Nothing is saved yet. */
+  draft(text: string, fallbackTitle: string): RecipeDraft {
+    return this.builder.draftFrom(text, fallbackTitle);
+  }
+
+  /** Minutes mentioned in a step's text, if any. */
+  timerIn(text: string): number | undefined { return this.builder.timer(text); }
+
+  /** Match a free-text ingredient name to the catalog (used while editing the draft). */
+  match(name: string): string | null { return this.builder.match(name); }
+
+  add(draft: RecipeDraft): string {
+    const id = this.newId();
+    this.store.save(this.builder.build(draft, id));
+    this.notifier.notify();
+    return id;
+  }
+
+  remove(id: string): void {
+    const doc = this.store.all().find((d) => d.recipe.id === id);
+    if (!doc) return;
+    this.store.save({ ...doc, deleted: true });
     this.notifier.notify();
   }
 }

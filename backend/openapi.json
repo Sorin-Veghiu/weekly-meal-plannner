@@ -183,7 +183,8 @@
             "enum": [
               "variant",
               "plan",
-              "prefs"
+              "prefs",
+              "recipe"
             ],
             "title": "Kind"
           },

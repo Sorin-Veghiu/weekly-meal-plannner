@@ -59,3 +59,10 @@ def test_data_persists_across_restarts(tmp_path, auth):
         c.post("/api/sync", json={"documents": [doc]}, headers=auth)
     with TestClient(create_app(Settings(token=TOKEN, database_url=url))) as c:
         assert c.get("/api/documents", headers=auth).json() == [doc]
+
+
+def test_user_recipes_sync_between_devices(client, auth):
+    recipe = {"kind": "recipe", "key": "u-abc", "data": {"recipe": {"id": "u-abc", "source": "X"}, "items": {}}, "updated_at": 5}
+    assert client.post("/api/sync", json={"documents": [recipe]}, headers=auth).json()["accepted"] == 1
+    other = client.post("/api/sync", json={"documents": []}, headers=auth).json()
+    assert other["documents"] == [recipe]
