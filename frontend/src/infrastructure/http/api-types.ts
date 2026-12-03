@@ -102,7 +102,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "variant" | "plan" | "prefs";
+            kind: "variant" | "plan" | "prefs" | "recipe";
             /** Key */
             key: string;
             /** Data */

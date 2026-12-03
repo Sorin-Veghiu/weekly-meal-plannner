@@ -184,3 +184,16 @@ textarea { width: 100%; padding: 10px; border-radius: 10px; border: 2px solid va
 .cook-nav { position: fixed; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: 1fr 2fr; gap: 10px; padding: 12px 16px calc(12px + var(--safe-bottom)); background: var(--bg); border-top: 1px solid var(--line); }
 .cook-nav .btn { min-height: 56px; font-size: 18px; }
 @media (min-width: 760px) { .cook-nav { max-width: 760px; margin: auto; } }
+
+/* paste a recipe */
+textarea.paste, .imp-card textarea { width: 100%; font-size: 16px; padding: 12px; border: 2px solid var(--line); border-radius: 12px; background: var(--bg); line-height: 1.45; resize: vertical; }
+.stack label { display: grid; gap: 4px; font-weight: 700; font-size: 14px; color: var(--mut); }
+.imp-card { background: var(--card); border-radius: 14px; padding: 10px 12px; margin: 10px 0; display: grid; gap: 8px; }
+.imp-line { display: flex; gap: 8px; align-items: center; }
+.imp-line select, .imp-line input { padding: 10px; border: 2px solid var(--line); border-radius: 10px; background: var(--bg); font-size: 16px; min-height: 44px; }
+.imp-line .amt { flex: none; width: 4.5em; }
+.imp-line .nm { flex: 1; }
+.imp-line select { flex: 1; }
+.imp-line .link { flex: none; }
+.imp-raw { margin: 0; overflow-wrap: anywhere; }
+.stack label input { font-weight: 400; color: var(--ink); }

@@ -1,38 +1,72 @@
 import type { Lang, Localized } from "./Localized";
 import type { GlossarySeed, ItemSeed, SeedBundle, SideDishSeed, DietarySeed } from "./SeedTypes";
 import { Recipe } from "./Recipe";
+import type { UserRecipeDoc, UserRecipeSource } from "./UserRecipe";
+
+interface UserView {
+  source: readonly UserRecipeDoc[];
+  recipes: Recipe[];
+  items: Record<string, ItemSeed>;
+}
 
 /**
- * Read-only reference data (ingredients, recipes, tools, glossary).
- * Single responsibility: lookups. No user state lives here.
+ * Reference data (ingredients, recipes, tools, glossary): the built-in seed plus any
+ * recipes the user pasted in. Single responsibility: lookups. No user *preferences* live here.
  */
 export class Catalog {
-  readonly recipes: readonly Recipe[];
-  private readonly recipeIndex: Map<string, Recipe>;
+  private readonly seedRecipes: readonly Recipe[];
+  private readonly seedIndex: Map<string, Recipe>;
+  private view: UserView = { source: [], recipes: [], items: {} };
+  private readonly recipeCache = new WeakMap<object, Recipe>();
 
-  constructor(private readonly seed: SeedBundle) {
-    this.recipes = seed.recipes.map((r) => new Recipe(r));
-    this.recipeIndex = new Map(this.recipes.map((r) => [r.id, r]));
+  constructor(private readonly seed: SeedBundle, private readonly user?: UserRecipeSource) {
+    this.seedRecipes = seed.recipes.map((r) => new Recipe(r));
+    this.seedIndex = new Map(this.seedRecipes.map((r) => [r.id, r]));
+  }
+
+  private userView(): UserView {
+    const source = this.user?.all() ?? [];
+    if (source === this.view.source) return this.view;
+    const live = source.filter((d) => !d.deleted && !this.seedIndex.has(d.recipe.id));
+    const recipes = live.map((d) => {
+      let r = this.recipeCache.get(d.recipe);
+      if (!r) { r = new Recipe(d.recipe); this.recipeCache.set(d.recipe, r); }
+      return r;
+    });
+    const items: Record<string, ItemSeed> = {};
+    for (const d of live) Object.assign(items, d.items);
+    this.view = { source, recipes, items };
+    return this.view;
+  }
+
+  get recipes(): readonly Recipe[] {
+    const u = this.userView().recipes;
+    return u.length ? [...this.seedRecipes, ...u] : this.seedRecipes;
   }
 
   recipe(id: string): Recipe {
-    const r = this.recipeIndex.get(id);
+    const r = this.seedIndex.get(id) ?? this.userView().recipes.find((x) => x.id === id);
     if (!r) throw new Error(`Unknown recipe ${id}`);
     return r;
   }
 
   hasRecipe(id: string): boolean {
-    return this.recipeIndex.has(id);
+    return this.seedIndex.has(id) || this.userView().recipes.some((x) => x.id === id);
   }
 
   item(id: string): ItemSeed {
-    const i = this.seed.items[id];
+    const i = this.seed.items[id] ?? this.userView().items[id];
     if (!i) throw new Error(`Unknown item ${id}`);
     return i;
   }
 
   hasItem(id: string): boolean {
-    return id in this.seed.items;
+    return id in this.seed.items || id in this.userView().items;
+  }
+
+  /** Every ingredient the app knows, built-in first. */
+  get itemIds(): string[] {
+    return [...Object.keys(this.seed.items), ...Object.keys(this.userView().items)];
   }
 
   itemName(id: string, lang: Lang): string {

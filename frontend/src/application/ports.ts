@@ -5,8 +5,9 @@
 import type { MealPlan } from "../domain/MealPlan";
 import type { Preferences, SyncSettings } from "../domain/Preferences";
 import type { RecipeVariant } from "../domain/RecipeVariant";
+import type { UserRecipeDoc, UserRecipeSource } from "../domain/UserRecipe";
 
-export type DocumentKind = "variant" | "plan" | "prefs" | "local";
+export type DocumentKind = "variant" | "plan" | "prefs" | "recipe" | "local";
 
 /** The unit of storage and sync. `local` documents never leave the device. */
 export interface StoredDocument {
@@ -27,6 +28,8 @@ export interface PersistentDocumentStore {
 export interface VariantReader { get(recipeId: string): RecipeVariant; }
 export interface VariantWriter { save(variant: RecipeVariant): void; }
 export type VariantRepository = VariantReader & VariantWriter;
+
+export interface UserRecipeStore extends UserRecipeSource { save(doc: UserRecipeDoc): void; }
 
 export interface PlanStore { get(): MealPlan; save(plan: MealPlan): void; }
 export interface PreferencesStore { get(): Preferences; save(p: Preferences): void; }

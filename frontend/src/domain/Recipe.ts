@@ -46,6 +46,8 @@ export class Recipe {
   get steps(): readonly StepEntrySeed[] { return this.seed.steps; }
   get suggestedSides(): readonly string[] { return this.seed.suggestedSides; }
   get isBread(): boolean { return this.tags.includes("bread"); }
+  /** pasted in by the user (built-in recipes also use source "X", so the tag is what marks these) */
+  get isUser(): boolean { return this.tags.includes("mine"); }
 
   get protein(): RecipeSeed["protein"] { return this.seed.protein; }
   get side(): RecipeSeed["side"] { return this.seed.side; }

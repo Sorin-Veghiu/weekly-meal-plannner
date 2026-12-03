@@ -40,7 +40,7 @@ export function RecipeScreen({ id, slot, go }: { id: string; slot?: number; go: 
 
       <p className="small muted">{recipe.source === "I" ? t.sourceI : recipe.source === "T" ? t.sourceT : t.sourceX}{slot !== undefined ? ` · ${t.days[dayOf(slot)]}, ${t.meals[mealOf(slot)].toLowerCase()}` : ""}</p>
       <h2>{recipe.title[lang]}</h2>
-      <div className="meta"><span>⏱ {r.minutes} {t.min}</span><span>≈ {r.kcalPerServing} {t.kcal}</span></div>
+      <div className="meta"><span>⏱ {r.minutes} {t.min}</span>{r.kcalPerServing > 0 && <span>≈ {r.kcalPerServing} {t.kcal}</span>}</div>
 
       <div className="controls">
         <div><h4>{t.servings}</h4><Stepper value={r.servings} min={MIN_SERVINGS} max={MAX_SERVINGS} label={t.servings} onChange={setServings} /></div>
@@ -98,6 +98,9 @@ export function RecipeScreen({ id, slot, go }: { id: string; slot?: number; go: 
       <ol className="steps">
         {steps.map((st, i) => <StepItem key={st.key} step={st} index={i} recipeId={id} />)}
       </ol>
+      {recipe.isUser && (
+        <button type="button" className="btn ghost danger" onClick={() => { if (confirm(t.deleteRecipeConfirm)) { s.userRecipes.remove(id); go({ name: "recipes" }); } }}>🗑 {t.deleteRecipe}</button>
+      )}
       <button type="button" className="btn wide" onClick={() => go({ name: "cook", id, slot })}>▶ {t.startCooking}</button>
 
       {recipe.suggestedSides.length > 0 && (

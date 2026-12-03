@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useLang, useServices } from "./AppContext";
 import { routeHref, useRoute, type Route } from "./hooks";
+import { ImportScreen } from "./screens/ImportScreen";
 import { CookScreen } from "./screens/CookScreen";
 import { PlanScreen } from "./screens/PlanScreen";
 import { RecipeScreen } from "./screens/RecipeScreen";
@@ -29,7 +30,7 @@ export function App() {
 
   if (route.name === "cook") return <main className="cook-main"><CookScreen id={route.id} slot={route.slot} go={go} /></main>;
 
-  const tabOf = (r: Route) => (r.name === "recipe" ? "recipes" : r.name);
+  const tabOf = (r: Route) => (r.name === "recipe" || r.name === "import" ? "recipes" : r.name);
   const label = { recipes: t.tabRecipes, plan: t.tabPlan, shop: t.tabShop, settings: t.tabSettings };
   const icon = { recipes: "📖", plan: "🗓", shop: "🛒", settings: "⚙" };
 
@@ -53,6 +54,7 @@ export function App() {
         {route.name === "plan" && <PlanScreen go={go} />}
         {route.name === "shop" && <ShoppingScreen />}
         {route.name === "settings" && <SettingsScreen />}
+        {route.name === "import" && <ImportScreen go={go} />}
       </main>
       <nav className="tabbar" aria-label="Main">
         {TABS.map((k) => (

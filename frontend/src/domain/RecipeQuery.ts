@@ -2,7 +2,7 @@ import type { Catalog } from "./Catalog";
 import type { Lang } from "./Localized";
 import type { ResolvedRecipe } from "./RecipeResolver";
 
-export type RecipeFilter = "all" | "fav" | "chicken" | "beef" | "pork" | "veg" | "bread";
+export type RecipeFilter = "all" | "fav" | "chicken" | "beef" | "pork" | "veg" | "bread" | "mine";
 
 export interface RecipeMatch {
   resolved: ResolvedRecipe;
@@ -42,7 +42,8 @@ export class RecipeQuery {
       case "all": return true;
       case "fav": return r.recipe.isFavourite;
       case "bread": return r.recipe.isBread;
-      case "veg": return !r.recipe.protein && !r.recipe.isBread;
+      case "mine": return r.recipe.isUser;
+      case "veg": return !r.recipe.protein && !r.recipe.isBread && !r.recipe.isUser;
       default: return (r.recipe.protein?.options ?? []).some((id) => this.catalog.item(id).protein?.category === f);
     }
   }

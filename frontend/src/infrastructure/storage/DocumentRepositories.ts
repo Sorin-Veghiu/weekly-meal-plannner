@@ -1,4 +1,5 @@
-import type { PlanStore, PreferencesStore, SyncSettingsStore, VariantRepository } from "../../application/ports";
+import type { PlanStore, PreferencesStore, SyncSettingsStore, UserRecipeStore, VariantRepository } from "../../application/ports";
+import type { UserRecipeDoc } from "../../domain/UserRecipe";
 import { MealPlan, type MealPlanData } from "../../domain/MealPlan";
 import { EMPTY_SYNC, Preferences, type PreferencesData, type SyncSettings } from "../../domain/Preferences";
 import { RecipeVariant, type RecipeVariantData } from "../../domain/RecipeVariant";
@@ -29,4 +30,18 @@ export class DocumentSyncSettingsStore implements SyncSettingsStore {
   constructor(private readonly cache: DocumentCache) {}
   get(): SyncSettings { return { ...EMPTY_SYNC, ...(this.cache.get("local", "sync")?.data as Partial<SyncSettings> | undefined) }; }
   save(s: SyncSettings): void { this.cache.put("local", "sync", s); }
+}
+
+export class DocumentUserRecipeStore implements UserRecipeStore {
+  private memo: { revision: number; docs: readonly UserRecipeDoc[] } | null = null;
+  constructor(private readonly cache: DocumentCache) {}
+  /** Same array instance until a document changes, so the catalog can memoize on it. */
+  all(): readonly UserRecipeDoc[] {
+    if (this.memo?.revision !== this.cache.revision) {
+      const docs = this.cache.all().filter((d) => d.kind === "recipe").map((d) => d.data as UserRecipeDoc);
+      this.memo = { revision: this.cache.revision, docs };
+    }
+    return this.memo.docs;
+  }
+  save(doc: UserRecipeDoc): void { this.cache.put("recipe", doc.recipe.id, doc); }
 }
