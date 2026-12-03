@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { dayOf, mealOf } from "../../domain/MealPlan";
 import type { RecipeFilter } from "../../domain/RecipeQuery";
 import { useLang, useServices } from "../AppContext";
 
@@ -28,7 +29,7 @@ export function RecipesScreen() {
       {matches.length === 0 && <p className="empty">{t.noResults}</p>}
       <div className="grid">
         {matches.map(({ resolved: r, viaOption }) => {
-          const days = plan.daysWith(r.recipe.id);
+          const slots = plan.slotsWith(r.recipe.id);
           const names = r.ingredients.filter((i) => !i.omitted && i.kind !== "custom" && i.itemId && s.catalog.item(i.itemId).aisle !== "pantry")
             .slice(0, 4).map((i) => s.catalog.itemName(i.itemId!, lang));
           return (
@@ -39,7 +40,7 @@ export function RecipesScreen() {
               <div className="meta">
                 <span>⏱ {r.minutes} {t.min}</span>
                 <span>≈ {r.kcalPerServing} {t.kcal}</span>
-                {days.length > 0 && <span>{t.inPlan}: {days.map((d) => t.daysShort[d]).join(", ")}</span>}
+                {slots.length > 0 && <span>{t.inPlan}: {slots.map((x) => `${t.daysShort[dayOf(x)]} ${t.meals[mealOf(x)].toLowerCase()}`).join(", ")}</span>}
                 {!r.variant.isPristine && <span className="mine">✎ {t.customized}</span>}
                 {s.recipes.hasIrritant(r) && <span className="warn" title={t.irritantFlag}>⚠</span>}
               </div>

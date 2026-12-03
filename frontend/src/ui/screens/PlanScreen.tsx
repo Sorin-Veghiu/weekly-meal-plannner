@@ -1,3 +1,4 @@
+import { MEALS, slotOf } from "../../domain/MealPlan";
 import { MAX_SERVINGS, MIN_SERVINGS } from "../../domain/RecipeResolver";
 import { useLang, useServices } from "../AppContext";
 import { Stepper, Toast } from "../components/common";
@@ -11,7 +12,7 @@ export function PlanScreen({ go }: { go: (r: Route) => void }) {
   const defaultServings = s.prefs.get().defaultServings;
 
   const copy = async () => {
-    const text = plan.entries.map((e, i) => (e ? `${t.days[i]}: ${s.catalog.recipe(e.recipeId).title[lang]} (${e.servings})` : null))
+    const text = plan.entries.map((e, i) => (e ? `${t.days[Math.floor(i / MEALS.length)]} · ${t.meals[i % MEALS.length]}: ${s.catalog.recipe(e.recipeId).title[lang]} (${e.servings})` : null))
       .filter(Boolean).join("\n");
     try { await navigator.clipboard.writeText(text); showToast(t.copied); } catch { showToast("✕"); }
   };
@@ -20,30 +21,36 @@ export function PlanScreen({ go }: { go: (r: Route) => void }) {
     <>
       {plan.filledCount === 0 && <p className="note">{t.planEmpty}</p>}
       <div className="plan">
-        {t.days.map((d, i) => {
-          const e = plan.entry(i);
-          const valid = e && s.catalog.hasRecipe(e.recipeId);
-          const r = valid ? s.recipes.resolve(e.recipeId, e.servings) : null;
-          return (
-            <div className="prow" key={i}>
-              <b className="day">{d}</b>
-              <select aria-label={d} value={valid ? e.recipeId : ""} onChange={(ev) => {
-                if (ev.target.value) s.plan.assign(i, ev.target.value, e?.servings ?? defaultServings);
-                else s.plan.clearDay(i);
-              }}>
-                <option value="">{t.pick}</option>
-                {s.catalog.recipes.filter((x) => !x.isBread).map((x) => <option key={x.id} value={x.id}>{x.isFavourite ? "★ " : ""}{x.title[lang]}</option>)}
-              </select>
-              {r && (
-                <div className="prow-extra">
-                  <Stepper value={e!.servings} min={MIN_SERVINGS} max={MAX_SERVINGS} label={t.servings} onChange={(n) => s.plan.setServings(i, n)} />
-                  <span className="small muted">⏱ {r.minutes} {t.min}</span>
-                  <button type="button" className="btn ghost" onClick={() => go({ name: "recipe", id: e!.recipeId, day: i })}>{t.open}</button>
+        {t.days.map((d, di) => (
+          <section className="pday" key={di} aria-label={d}>
+            <h3 className="day">{d}</h3>
+            {t.meals.map((mealName, mi) => {
+              const i = slotOf(di, mi);
+              const e = plan.entry(i);
+              const valid = e && s.catalog.hasRecipe(e.recipeId);
+              const r = valid ? s.recipes.resolve(e.recipeId, e.servings) : null;
+              return (
+                <div className="prow" key={mi}>
+                  <label className="meal" htmlFor={`slot-${i}`}>{mealName}</label>
+                  <select id={`slot-${i}`} aria-label={`${d}, ${mealName}`} value={valid ? e.recipeId : ""} onChange={(ev) => {
+                    if (ev.target.value) s.plan.assign(i, ev.target.value, e?.servings ?? defaultServings);
+                    else s.plan.clearSlot(i);
+                  }}>
+                    <option value="">{t.pick}</option>
+                    {s.catalog.recipes.filter((x) => !x.isBread).map((x) => <option key={x.id} value={x.id}>{x.isFavourite ? "★ " : ""}{x.title[lang]}</option>)}
+                  </select>
+                  {r && (
+                    <div className="prow-extra">
+                      <Stepper value={e!.servings} min={MIN_SERVINGS} max={MAX_SERVINGS} label={t.servings} onChange={(n) => s.plan.setServings(i, n)} />
+                      <span className="small muted">⏱ {r.minutes} {t.min}</span>
+                      <button type="button" className="btn ghost" onClick={() => go({ name: "recipe", id: e!.recipeId, slot: i })}>{t.open}</button>
+                    </div>
+                  )}
                 </div>
-              )}
-            </div>
-          );
-        })}
+              );
+            })}
+          </section>
+        ))}
       </div>
       <div className="row">
         <button type="button" className="btn" onClick={copy} disabled={!plan.filledCount}>{t.copyPlan}</button>

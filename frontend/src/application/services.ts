@@ -77,12 +77,12 @@ export class PlanService {
     this.notifier.notify();
   }
 
-  assign(day: number, recipeId: string, servings: number): void { this.change((p) => p.assign(day, recipeId, servings)); }
-  toggleDay(day: number, recipeId: string, servings: number): void {
-    this.change((p) => (p.entry(day)?.recipeId === recipeId ? p.clearDay(day) : p.assign(day, recipeId, servings)));
+  assign(slot: number, recipeId: string, servings: number): void { this.change((p) => p.assign(slot, recipeId, servings)); }
+  toggleSlot(slot: number, recipeId: string, servings: number): void {
+    this.change((p) => (p.entry(slot)?.recipeId === recipeId ? p.clearSlot(slot) : p.assign(slot, recipeId, servings)));
   }
-  clearDay(day: number): void { this.change((p) => p.clearDay(day)); }
-  setServings(day: number, servings: number): void { this.change((p) => p.withServings(day, servings)); }
+  clearSlot(slot: number): void { this.change((p) => p.clearSlot(slot)); }
+  setServings(slot: number, servings: number): void { this.change((p) => p.withServings(slot, servings)); }
   toggleChecked(key: string): void { this.change((p) => p.toggleChecked(key)); }
   clear(): void { this.change((p) => p.clear()); }
 }
