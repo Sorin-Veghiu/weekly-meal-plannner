@@ -7,6 +7,9 @@ import { MemoryDocumentStore } from "../src/infrastructure/storage/MemoryDocumen
 import { seedBundle } from "../src/infrastructure/seed/seedBundle";
 import { FakeClock } from "./helpers";
 
+/** Plans are stored one document per calendar week ("plan/w2026-W49"); which week depends on the clock. */
+const hasPlanDoc = (docs: Map<string, unknown>) => [...docs.keys()].some((k) => k.startsWith("plan/w"));
+
 let dbn = 0;
 const stores: [string, () => Promise<PersistentDocumentStore>][] = [
   ["MemoryDocumentStore", async () => new MemoryDocumentStore()],
@@ -92,7 +95,7 @@ describe("SyncService", () => {
     await a.sync.syncNow();
     expect(a.sync.getState()).toMatchObject({ status: "idle", email: "ana@x.com" });
     expect([...server.docsOf("ana@x.com").keys()].some((k) => k.startsWith("local/"))).toBe(false);
-    expect(server.docsOf("ana@x.com").has("plan/week")).toBe(true);
+    expect(hasPlanDoc(server.docsOf("ana@x.com"))).toBe(true);
   });
 
   it("propagates edits between two devices, newest wins", async () => {
@@ -140,7 +143,7 @@ describe("SyncService", () => {
     await b.sync.syncNow();
     expect(b.plan.get().filledCount).toBe(0);
     expect(b.sync.getState()).toMatchObject({ status: "idle", email: "bob@x.com" });
-    expect(server.docsOf("ana@x.com").has("plan/week")).toBe(true); // Ana's server copy is untouched
+    expect(hasPlanDoc(server.docsOf("ana@x.com"))).toBe(true); // Ana's server copy is untouched
   });
 
   it("adopts offline work done before the first sign-in", async () => {
@@ -152,7 +155,7 @@ describe("SyncService", () => {
     expect(a.sync.getState().status).toBe("signedOut");
     server.who = "ana@x.com";
     await a.sync.syncNow();
-    expect(server.docsOf("ana@x.com").has("plan/week")).toBe(true);
+    expect(hasPlanDoc(server.docsOf("ana@x.com"))).toBe(true);
   });
 
   it("reports signed-out and offline without breaking the app", async () => {
@@ -180,7 +183,7 @@ describe("SyncService", () => {
     server.who = "ana@x.com";
     expect(await a.sync.signOutAndWipe()).toBe("ok");
     expect(a.plan.get().filledCount).toBe(0);
-    expect(server.docsOf("ana@x.com").has("plan/week")).toBe(true); // it is safe on the server
+    expect(hasPlanDoc(server.docsOf("ana@x.com"))).toBe(true); // it is safe on the server
   });
 });
 
@@ -195,5 +198,53 @@ describe("BackupService", () => {
     await b.backup.import(json);
     expect(b.variants.get("r5").servings).toBe(4);
     await expect(b.backup.import("{\"foo\":1}")).rejects.toThrow();
+  });
+});
+
+describe("calendar weeks and shopping edits through the composed app", () => {
+  it("keeps one plan per week, starts empty, and moves the old undated plan into the current week", async () => {
+    const server = new FakeServer();
+    const a = await open(server);
+    a.plan.assign(0, "r1", 2);
+    a.plan.shift(1);
+    expect(a.plan.get().filledCount).toBe(0);
+    a.plan.assign(1, "r2", 3);
+    a.plan.shift(-1);
+    expect(a.plan.get().entry(0)!.recipeId).toBe("r1");
+    expect(a.plan.get().entry(1)).toBeNull();
+    expect(a.plan.isThisWeek()).toBe(true);
+    a.plan.shift(2);
+    a.plan.goToThisWeek();
+    expect(a.plan.isThisWeek()).toBe(true);
+
+    const store = new MemoryDocumentStore();
+    await store.save({ kind: "plan", key: "week", data: { entries: [{ recipeId: "r1", servings: 2 }, null, null, null, null, null, null], checked: {} }, updatedAt: 5 });
+    const old = await open(new FakeServer(), undefined, store);
+    expect(old.plan.get().entry(2)!.recipeId).toBe("r1"); // dinner slot of Monday
+    old.plan.shift(1);
+    expect(old.plan.get().filledCount).toBe(0);
+  });
+
+  it("applies removals, typed quantities and extra items to the shopping list, per week", async () => {
+    const app = await open(new FakeServer());
+    app.plan.assign(2, "r1", 2);
+    const base = app.shopping.lines("en");
+    const first = base[0];
+    app.plan.setQuantity(first.key, "a lot");
+    app.plan.hideItem(base[1].key);
+    app.plan.addExtra("Birthday candles", "1 pack");
+    const edited = app.shopping.lines("en");
+    expect(edited.find((l) => l.key === first.key)!.quantities).toEqual(["a lot"]);
+    expect(edited.some((l) => l.key === base[1].key)).toBe(false);
+    const extra = edited.find((l) => l.extra)!;
+    expect(extra.name).toBe("Birthday candles");
+    app.plan.toggleChecked(extra.key);
+    expect(app.plan.get().isChecked(extra.key)).toBe(true);
+    app.plan.removeExtra(extra.key.slice("extra:".length));
+    app.plan.restoreHidden();
+    app.plan.setQuantity(first.key, "");
+    expect(app.shopping.lines("en")).toEqual(base);
+    app.plan.shift(1);
+    expect(app.shopping.lines("en")).toEqual([]);
   });
 });

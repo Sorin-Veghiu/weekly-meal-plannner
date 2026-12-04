@@ -16,7 +16,8 @@ Romanian / English. Recipes are reflux-friendly by default, and the shopping lis
 - **Beginner steps.** Each step has the exact hob setting (1–9 on an electric hob), a timer, what "done" looks like, why it matters, and safety notes. Cooking terms like *simmer* or *rest* are underlined; tap one for an explanation.
 - **Cook mode.** One step per screen in large text, with a timer. Swipe or tap to move between steps, and the screen stays on.
 - **Reflux note on every recipe.** It lists the common triggers the default version leaves out (tomato, citrus, raw onion, garlic, mustard, vinegar), and warns if you add one back.
-- **Week plan and shopping list.** The list adds up quantities across the week, groups items by aisle, lets you tick items off, and can be shared.
+- **Calendar weeks.** Every week has its own plan (breakfast, lunch, dinner for each day). Step back and forward with the arrows, or jump to this week. Nothing is planned in a week until you plan it.
+- **Shopping list you can edit.** The list adds up the week's quantities and groups items by aisle. Tick items off, remove one you already have, type your own amount over the computed one, or add things that aren't in any recipe. "Put removed items back" undoes removals. The list belongs to the week shown, and syncs like everything else.
 - **Sync between devices (optional).** Run the Python server and the phone and laptop share the same data. Without it, everything stays on the device; export/import a JSON backup instead.
 
 ## Architecture
@@ -47,7 +48,7 @@ docs/cloudflare-setup.md   step-by-step deployment
 | Interface segregation | Small ports (`VariantReader`, `PlanStore`, `SyncGateway`, `Authenticator`, `DocumentRepository`, …). |
 | Dependency inversion | Services get interfaces through constructors. `composition.ts` (app) and `worker/src/index.ts` (API) are the only places concrete classes are chosen. |
 
-**Sync model.** Your data is a set of documents (recipe edits, own recipes, the plan, preferences). Each carries the time of its last edit and the newest version wins. One browser holds one person's data: if someone else signs in on it, the previous person's local copy is dropped first.
+**Sync model.** Your data is a set of documents (recipe edits, own recipes, one plan per calendar week, preferences). Each carries the time of its last edit and the newest version wins. One browser holds one person's data: if someone else signs in on it, the previous person's local copy is dropped first.
 
 ## Run it
 

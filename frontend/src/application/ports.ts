@@ -3,6 +3,7 @@
  * Kept small and separate (Interface Segregation): each service asks only for what it uses.
  */
 import type { MealPlan } from "../domain/MealPlan";
+import type { Week } from "../domain/Week";
 import type { Preferences, SyncSettings } from "../domain/Preferences";
 import type { RecipeVariant } from "../domain/RecipeVariant";
 import type { UserRecipeDoc, UserRecipeSource } from "../domain/UserRecipe";
@@ -31,7 +32,14 @@ export type VariantRepository = VariantReader & VariantWriter;
 
 export interface UserRecipeStore extends UserRecipeSource { save(doc: UserRecipeDoc): void; }
 
-export interface PlanStore { get(): MealPlan; save(plan: MealPlan): void; }
+/** One document per calendar week. `legacy()` is the single undated plan saved before weeks existed. */
+export interface PlanStore {
+  find(week: Week): MealPlan | null;
+  legacy(): MealPlan | null;
+  save(week: Week, plan: MealPlan): void;
+}
+/** The plan of the week being looked at. */
+export interface PlanReader { get(): MealPlan; }
 export interface PreferencesStore { get(): Preferences; save(p: Preferences): void; }
 export interface SyncSettingsStore { get(): SyncSettings; save(s: SyncSettings): void; }
 

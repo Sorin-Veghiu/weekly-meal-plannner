@@ -1,7 +1,7 @@
 import type { Catalog } from "../domain/Catalog";
 import type { DietaryAdvisor, DietaryObservation } from "../domain/DietaryAdvisor";
 import type { Lang } from "../domain/Localized";
-import type { MealPlan } from "../domain/MealPlan";
+import { MealPlan } from "../domain/MealPlan";
 import type { Preferences } from "../domain/Preferences";
 import type { RecipeFilter, RecipeMatch, RecipeQuery } from "../domain/RecipeQuery";
 import type { RecipeResolver, ResolvedRecipe } from "../domain/RecipeResolver";
@@ -10,7 +10,8 @@ import type { ShoppingLine, ShoppingListBuilder } from "../domain/ShoppingListBu
 import type { RenderedStep } from "../domain/Step";
 import type { StepRenderer } from "../domain/StepRenderer";
 import type { ChangeNotifier } from "./ChangeNotifier";
-import type { PlanStore, PreferencesStore, UserRecipeStore, VariantReader, VariantRepository } from "./ports";
+import { Week } from "../domain/Week";
+import type { Clock, PlanReader, PlanStore, PreferencesStore, UserRecipeStore, VariantReader, VariantRepository } from "./ports";
 import type { RecipeDraft, UserRecipeBuilder } from "../domain/UserRecipeBuilder";
 
 /** Read side for recipes: browsing, searching, opening one with your edits applied. */
@@ -68,13 +69,39 @@ export class VariantService {
   }
 }
 
-export class PlanService {
-  constructor(private readonly plans: PlanStore, private readonly notifier: ChangeNotifier) {}
+/** The plan and shopping edits of one calendar week at a time; `shift` moves between weeks. */
+export class PlanService implements PlanReader {
+  private selected: Week;
 
-  get(): MealPlan { return this.plans.get(); }
+  constructor(
+    private readonly plans: PlanStore,
+    private readonly notifier: ChangeNotifier,
+    private readonly clock: Clock,
+    private readonly newId: () => string = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
+  ) {
+    this.selected = this.thisWeek();
+  }
+
+  thisWeek(): Week { return Week.of(new Date(this.clock.now())); }
+  week(): Week { return this.selected; }
+  isThisWeek(): boolean { return this.selected.equals(this.thisWeek()); }
+
+  shift(weeks: number): void { this.select(this.selected.shift(weeks)); }
+  goToThisWeek(): void { this.select(this.thisWeek()); }
+  private select(w: Week): void {
+    if (w.equals(this.selected)) return;
+    this.selected = w;
+    this.notifier.notify();
+  }
+
+  /** A week nobody has planned yet is empty, except that the old undated plan shows up in the current week. */
+  get(): MealPlan { return this.read(this.selected); }
+  private read(w: Week): MealPlan {
+    return this.plans.find(w) ?? (w.equals(this.thisWeek()) ? this.plans.legacy() : null) ?? MealPlan.empty();
+  }
 
   private change(fn: (p: MealPlan) => MealPlan): void {
-    this.plans.save(fn(this.plans.get()));
+    this.plans.save(this.selected, fn(this.read(this.selected)));
     this.notifier.notify();
   }
 
@@ -84,28 +111,46 @@ export class PlanService {
   }
   clearSlot(slot: number): void { this.change((p) => p.clearSlot(slot)); }
   setServings(slot: number, servings: number): void { this.change((p) => p.withServings(slot, servings)); }
-  toggleChecked(key: string): void { this.change((p) => p.toggleChecked(key)); }
   clear(): void { this.change((p) => p.clear()); }
+
+  toggleChecked(key: string): void { this.change((p) => p.toggleChecked(key)); }
+  clearChecked(): void { this.change((p) => p.clearChecked()); }
+  addExtra(name: string, quantity: string): void { this.change((p) => p.addExtra({ id: this.newId(), name, quantity })); }
+  removeExtra(id: string): void { this.change((p) => p.removeExtra(id)); }
+  hideItem(key: string): void { this.change((p) => p.hide(key)); }
+  restoreHidden(): void { this.change((p) => p.restoreHidden()); }
+  setQuantity(key: string, text: string): void { this.change((p) => p.withOverride(key, text)); }
 }
 
 export class ShoppingService {
   constructor(
-    private readonly plans: PlanStore,
+    private readonly plans: PlanReader,
     private readonly recipes: RecipeService,
     private readonly catalog: Catalog,
     private readonly builder: ShoppingListBuilder
   ) {}
 
+  /** What to buy this week: the planned recipes' ingredients, with your removals and quantity edits, then what you added. */
   lines(lang: Lang): ShoppingLine[] {
-    const planned = this.plans.get().entries
+    const plan = this.plans.get();
+    const planned = plan.entries
       .filter((e): e is NonNullable<typeof e> => !!e && this.catalog.hasRecipe(e.recipeId))
       .map((e) => this.recipes.resolve(e.recipeId, e.servings));
-    return this.builder.build(planned, lang);
+    const computed = this.builder.build(planned, lang)
+      .filter((l) => !plan.isHidden(l.key))
+      .map((l) => {
+        const own = plan.override(l.key);
+        return own ? { ...l, quantities: [own], edited: true } : l;
+      });
+    const extras: ShoppingLine[] = plan.extras.map((e) => ({
+      key: `extra:${e.id}`, name: e.name, shelf: "", aisle: "other", quantities: e.quantity ? [e.quantity] : [], pantry: false, usedIn: [], extra: true
+    }));
+    return [...computed, ...extras];
   }
 
   asText(lang: Lang): string {
     return this.lines(lang)
-      .map((l) => `- ${l.name}: ${l.quantities.join(" + ")}${l.shelf ? ` [${l.shelf}]` : ""}`)
+      .map((l) => `- ${l.name}${l.quantities.length ? `: ${l.quantities.join(" + ")}` : ""}${l.shelf ? ` [${l.shelf}]` : ""}`)
       .join("\n");
   }
 }

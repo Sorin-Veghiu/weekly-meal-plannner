@@ -16,6 +16,10 @@ export interface ShoppingLine {
   /** true for things most kitchens already have (salt, spices, oil) */
   pantry: boolean;
   usedIn: string[];
+  /** added by hand, not computed from a recipe */
+  extra?: boolean;
+  /** quantity typed by the user over the computed one */
+  edited?: boolean;
 }
 
 const AISLE_ORDER: (Aisle | "other")[] = ["produce", "meat", "deli", "dairy", "bakery", "frozen", "pantry", "other"];
