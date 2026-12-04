@@ -6,15 +6,18 @@ Romanian / English. Recipes are reflux-friendly by default, and the shopping lis
 
 ## What it does
 
-- **12 dinner recipes** (from the *Cine rapide* planner), each with a choice of meat and side dish.
-- **Edit any recipe**: swap an ingredient, change an amount, remove one, add your own, rewrite any step. "Back to the original recipe" undoes it all.
-- **Add your own recipes by pasting text** (English or Romanian). The app reads title, servings, ingredients and steps, matches ingredients to the built-in ones, and shows you how it understood them before saving.
-- **1–6 servings.** Every quantity rescales, including amounts written inside the steps.
-- **Beginner steps.** Hob setting (1–9), timer, what "done" looks like, why it matters, safety notes. Cooking terms are underlined; tap one for an explanation.
-- **Cook mode.** One step per screen in large text, with a timer. The screen stays on.
-- **Reflux note on every recipe**, listing the common triggers the default version leaves out, and a warning if you add one back.
-- **Week plan** with breakfast, lunch and dinner for each day, and a **shopping list** that adds up quantities across the week and groups them by aisle.
-- **Accounts and sync.** Each person signs in (Cloudflare Access) and gets their own recipes, edits, plans and lists on every device. Without an account the app keeps everything on the device; export/import a JSON backup instead.
+- **12 dinner recipes** each with a choice of meat and side dish.
+- **Edit any recipe**:
+  - swap an ingredient for one of its alternatives, change the amount, or remove it
+  - add your own ingredients
+  - rewrite any step in your own words
+  - "Back to the original recipe" undoes all of it
+- **1–6 servings.** Every quantity rescales, including amounts written inside the steps (for example the rice water, or "cook in 2 batches").
+- **Beginner steps.** Each step has the exact hob setting (1–9 on an electric hob), a timer, what "done" looks like, why it matters, and safety notes. Cooking terms like *simmer* or *rest* are underlined; tap one for an explanation.
+- **Cook mode.** One step per screen in large text, with a timer. Swipe or tap to move between steps, and the screen stays on.
+- **Reflux note on every recipe.** It lists the common triggers the default version leaves out (tomato, citrus, raw onion, garlic, mustard, vinegar), and warns if you add one back.
+- **Week plan and shopping list.** The list adds up quantities across the week, groups items by aisle, lets you tick items off, and can be shared.
+- **Sync between devices (optional).** Run the Python server and the phone and laptop share the same data. Without it, everything stays on the device; export/import a JSON backup instead.
 
 ## Architecture
 
