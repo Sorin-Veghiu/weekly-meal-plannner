@@ -7,6 +7,7 @@ import { RecipeQuery } from "../src/domain/RecipeQuery";
 import { RecipeVariant } from "../src/domain/RecipeVariant";
 import { ShelfNameResolver } from "../src/domain/ShelfNameResolver";
 import { ShoppingListBuilder } from "../src/domain/ShoppingListBuilder";
+import { PlanService } from "../src/application/services";
 import { catalog, resolver } from "./helpers";
 
 const advisor = new DietaryAdvisor(catalog);
@@ -169,5 +170,39 @@ describe("MealPlan shopping edits", () => {
     const back = MealPlan.fromJSON(p.toJSON());
     expect(back.toJSON()).toEqual(p.toJSON());
     expect(MealPlan.fromJSON({ entries: [], checked: {} }).extras).toEqual([]);
+  });
+});
+
+describe("copy week to next week", () => {
+  const mk = (clock = new Date(2026, 11, 2).getTime()) => {
+    const saved = new Map<string, MealPlan>();
+    const store = { find: (w: Week) => saved.get(w.key) ?? null, legacy: () => null, save: (w: Week, p: MealPlan) => { saved.set(w.key, p); } };
+    const svc = new PlanService(store, { notify() {} } as never, { now: () => clock } as never);
+    return { svc, saved };
+  };
+  it("copies the meals, goes to next week and leaves this week untouched", () => {
+    const { svc } = mk();
+    const start = svc.week();
+    svc.assign(0, "r1", 3); svc.toggleChecked("rice");
+    expect(svc.nextWeekHasMeals()).toBe(false);
+    svc.copyToNextWeek();
+    expect(svc.week().equals(start.shift(1))).toBe(true);
+    expect(svc.get().entry(0)).toEqual({ recipeId: "r1", servings: 3 });
+    expect(svc.get().isChecked("rice")).toBe(false);
+    svc.shift(-1);
+    expect(svc.get().entry(0)?.recipeId).toBe("r1");
+    expect(svc.get().isChecked("rice")).toBe(true);
+  });
+  it("replaces next week's meals but keeps its shopping edits, and later edits do not leak back", () => {
+    const { svc } = mk();
+    svc.shift(1); svc.assign(1, "r2", 2); svc.addExtra("Milk", "1 l"); svc.shift(-1);
+    svc.assign(0, "r1", 2);
+    expect(svc.nextWeekHasMeals()).toBe(true);
+    svc.copyToNextWeek();
+    expect(svc.get().entry(1)).toBeNull();
+    expect(svc.get().entry(0)?.recipeId).toBe("r1");
+    expect(svc.get().extras).toHaveLength(1);
+    svc.setServings(0, 5); svc.shift(-1);
+    expect(svc.get().entry(0)?.servings).toBe(2);
   });
 });

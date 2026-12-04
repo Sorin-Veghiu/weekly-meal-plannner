@@ -55,6 +55,7 @@ export function PlanScreen({ go }: { go: (r: Route) => void }) {
       </div>
       <div className="row">
         <button type="button" className="btn" onClick={copy} disabled={!plan.filledCount}>{t.copyPlan}</button>
+        <button type="button" className="btn" disabled={!plan.filledCount} onClick={() => { if (!s.plan.nextWeekHasMeals() || confirm(t.copyNextConfirm)) s.plan.copyToNextWeek(); }}>{t.copyToNext}</button>
         <button type="button" className="btn ghost" disabled={!plan.filledCount} onClick={() => { if (confirm(t.clearPlanConfirm)) s.plan.clear(); }}>{t.clearPlan}</button>
       </div>
       <Toast message={toast} />
