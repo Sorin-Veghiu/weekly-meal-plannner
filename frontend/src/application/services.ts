@@ -191,8 +191,11 @@ export class ShoppingService {
     return [...computed, ...extras];
   }
 
-  asText(lang: Lang): string {
+  /** The list as text. Ticked items (bought, or already at home) are left out unless asked for. */
+  asText(lang: Lang, includeTicked = false): string {
+    const plan = this.plans.get();
     return this.lines(lang)
+      .filter((l) => includeTicked || !plan.isChecked(l.key))
       .map((l) => `- ${l.name}${l.quantities.length ? `: ${l.quantities.join(" + ")}` : ""}${l.shelf ? ` [${l.shelf}]` : ""}`)
       .join("\n");
   }

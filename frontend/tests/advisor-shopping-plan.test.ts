@@ -206,3 +206,25 @@ describe("copy week to next week", () => {
     expect(svc.get().entry(0)?.servings).toBe(2);
   });
 });
+
+describe("shopping list text", () => {
+  it("leaves out ticked items (already at home or bought) unless asked, and keeps them ticked", async () => {
+    const { compose } = await import("../src/composition");
+    const { MemoryDocumentStore } = await import("../src/infrastructure/storage/MemoryDocumentStore");
+    const { seedBundle } = await import("../src/infrastructure/seed/seedBundle");
+    const s = await compose({ seed: seedBundle, store: new MemoryDocumentStore() });
+    s.plan.assign(0, "r1", 2);
+    s.plan.addExtra("Milk", "1 l");
+    const all = s.shopping.lines("en");
+    const first = all[0];
+    expect(s.shopping.asText("en")).toContain(first.name);
+    s.plan.toggleChecked(first.key);
+    s.plan.toggleChecked("extra:" + s.plan.get().extras[0].id);
+    const text = s.shopping.asText("en");
+    expect(text).not.toContain(`- ${first.name}`);
+    expect(text).not.toContain("Milk");
+    expect(text.split("\n")).toHaveLength(all.length - 2);
+    expect(s.shopping.asText("en", true).split("\n")).toHaveLength(all.length);
+    expect(s.plan.get().isChecked(first.key)).toBe(true);
+  });
+});

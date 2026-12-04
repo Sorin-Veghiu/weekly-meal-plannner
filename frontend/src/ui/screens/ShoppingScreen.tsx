@@ -35,7 +35,12 @@ export function ShoppingScreen() {
     if (last && last[0] === g) last[1].push(l); else groups.push([g, [l]]);
   }
 
-  const shareText = s.shopping.asText(lang);
+  const [withTicked, setWithTicked] = useState(false);
+  const ticked = lines.filter((l) => plan.isChecked(l.key)).length;
+  const left = lines.length - ticked;
+  // ticked items (already at home, or bought) stay out of the text, so it only lists what is still to get
+  const shareText = s.shopping.asText(lang, withTicked);
+  const nothingToSend = !shareText;
   const share = async () => {
     try {
       if (navigator.share) await navigator.share({ title: t.tabShop, text: shareText });
@@ -53,6 +58,7 @@ export function ShoppingScreen() {
       {!lines.length && <p className="note">{t.shopEmpty}</p>}
       <p className="note">{t.shelfNote}</p>
       <p className="small muted">{t.tapBought}</p>
+      {lines.length > 0 && <p className="small"><b>{t.shopLeft(left, lines.length)}</b></p>}
       {groups.map(([g, items]) => (
         <section key={g}>
           <h4>{g}</h4>
@@ -84,8 +90,11 @@ export function ShoppingScreen() {
         </section>
       ))}
       <div className="row">
-        <button type="button" className="btn" onClick={share}>{t.share}</button>
-        <button type="button" className="btn ghost" onClick={async () => { try { await navigator.clipboard.writeText(shareText); showToast(t.copied); } catch { showToast("✕"); } }}>{t.copyList}</button>
+        <button type="button" className="btn" disabled={nothingToSend} onClick={share}>{t.share}{ticked > 0 && !withTicked ? ` (${left})` : ""}</button>
+        <button type="button" className="btn ghost" disabled={nothingToSend} onClick={async () => { try { await navigator.clipboard.writeText(shareText); showToast(t.copied); } catch { showToast("✕"); } }}>{t.copyList}</button>
+        {ticked > 0 && (
+          <label className="small tick-all"><input type="checkbox" checked={withTicked} onChange={(e) => setWithTicked(e.target.checked)} /> {t.shareTicked}</label>
+        )}
         {plan.hiddenCount > 0 && <button type="button" className="btn ghost" onClick={() => s.plan.restoreHidden()}>{t.restoreRemoved}</button>}
         <button type="button" className="btn ghost" onClick={() => s.plan.clearChecked()}>{t.uncheckAll}</button>
       </div>

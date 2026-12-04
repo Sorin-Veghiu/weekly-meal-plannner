@@ -225,3 +225,5 @@ textarea.paste, .imp-card textarea { width: 100%; font-size: 16px; padding: 12px
 .ing-edit { display: grid; gap: 8px; padding: 10px 4px 14px; }
 .ing-edit label { display: grid; gap: 4px; font-size: 14px; }
 .ing-edit input, .ing-edit select { min-height: 44px; padding: 8px 10px; border-radius: 10px; border: 2px solid var(--line); background: var(--bg); font-size: 16px; color: inherit; }
+.tick-all { flex-basis: 100%; display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.tick-all input { width: 24px; height: 24px; accent-color: var(--qc); flex: none; }
