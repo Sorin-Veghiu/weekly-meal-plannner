@@ -1,4 +1,4 @@
-import type { ItemStore, PlanStore, PreferencesStore, SyncSettingsStore, UserRecipeStore, VariantRepository } from "../../application/ports";
+import type { ItemStore, VariantSource, PlanStore, PreferencesStore, SyncSettingsStore, UserRecipeStore, VariantRepository } from "../../application/ports";
 import type { Week } from "../../domain/Week";
 import type { ItemDoc } from "../../domain/ItemDoc";
 import type { UserRecipeDoc } from "../../domain/UserRecipe";
@@ -7,13 +7,16 @@ import { EMPTY_SYNC, Preferences, type PreferencesData, type SyncSettings } from
 import { RecipeVariant, type RecipeVariantData } from "../../domain/RecipeVariant";
 import type { DocumentCache } from "./DocumentCache";
 
-export class DocumentVariantRepository implements VariantRepository {
+export class DocumentVariantRepository implements VariantRepository, VariantSource {
   constructor(private readonly cache: DocumentCache) {}
   get(recipeId: string): RecipeVariant {
     const d = this.cache.get("variant", recipeId);
     return d ? RecipeVariant.fromJSON(d.data as RecipeVariantData) : RecipeVariant.empty(recipeId);
   }
   save(v: RecipeVariant): void { this.cache.put("variant", v.recipeId, v.toJSON()); }
+  all(): readonly RecipeVariant[] {
+    return this.cache.all().filter((d) => d.kind === "variant").map((d) => RecipeVariant.fromJSON(d.data as RecipeVariantData));
+  }
 }
 
 export class DocumentPlanStore implements PlanStore {

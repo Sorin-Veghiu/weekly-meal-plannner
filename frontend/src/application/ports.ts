@@ -30,6 +30,8 @@ export interface PersistentDocumentStore {
 export interface VariantReader { get(recipeId: string): RecipeVariant; }
 export interface VariantWriter { save(variant: RecipeVariant): void; }
 export type VariantRepository = VariantReader & VariantWriter;
+/** Every recipe version that has been changed from the original. */
+export interface VariantSource { all(): readonly RecipeVariant[]; }
 
 export interface UserRecipeStore extends UserRecipeSource { save(doc: UserRecipeDoc): void; }
 export interface ItemStore extends ItemDocSource { save(id: string, doc: ItemDoc): void; }

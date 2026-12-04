@@ -85,6 +85,6 @@ export async function compose(o: CompositionOptions): Promise<AppServices> {
     userRecipes: new UserRecipeService(userRecipeStore, new UserRecipeBuilder(catalog, new RecipeTextParser()), notifier),
     nutrition: new NutritionService(o.nutritionGateway ?? new HttpNutritionGateway()),
     space: new SpaceService(o.spaceGateway ?? new HttpSpaceGateway(), () => sync.syncNow()),
-    ingredients: new IngredientService(catalog, itemStore, notifier)
+    ingredients: new IngredientService(catalog, itemStore, notifier, variantRepo, userRecipeStore)
   };
 }

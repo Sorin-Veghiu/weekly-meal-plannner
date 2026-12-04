@@ -20,6 +20,8 @@ export interface RecipeVariantData {
   /** slot -> amount, expressed for the recipe's base servings */
   amounts: Record<string, number>;
   removed: string[];
+  /** slot -> ingredient to use instead of what the recipe lists there */
+  swaps?: Record<string, string>;
   custom: CustomIngredient[];
   /** step key -> replacement text written by the user */
   stepNotes: Record<string, string>;
@@ -46,6 +48,7 @@ export class RecipeVariant {
       choices: { ...(d.choices ?? {}) },
       amounts: { ...(d.amounts ?? {}) },
       removed: [...(d.removed ?? [])],
+      swaps: { ...(d.swaps ?? {}) },
       custom: [...(d.custom ?? [])],
       stepNotes: { ...(d.stepNotes ?? {}) },
       servings: d.servings
@@ -60,13 +63,15 @@ export class RecipeVariant {
 
   choice(slot: string): number { return this.data.choices[slot] ?? 0; }
   amount(slot: string): number | undefined { return this.data.amounts[slot]; }
+  swap(slot: string): string | undefined { return this.data.swaps?.[slot]; }
+  get swappedSlots(): string[] { return Object.keys(this.data.swaps ?? {}); }
   isRemoved(slot: string): boolean { return this.data.removed.includes(slot); }
   stepNote(key: string): string | undefined { return this.data.stepNotes[key]; }
 
   get isPristine(): boolean {
     const d = this.data;
     return !d.protein && !d.side && !Object.keys(d.choices).length && !Object.keys(d.amounts).length &&
-      !d.removed.length && !d.custom.length && !Object.keys(d.stepNotes).length;
+      !d.removed.length && !Object.keys(d.swaps ?? {}).length && !d.custom.length && !Object.keys(d.stepNotes).length;
   }
 
   withProtein(itemId: string): RecipeVariant { return this.with({ protein: itemId }); }
@@ -83,6 +88,13 @@ export class RecipeVariant {
 
   withAmount(slot: string, baseAmount: number): RecipeVariant {
     return this.with({ amounts: { ...this.data.amounts, [slot]: baseAmount } });
+  }
+
+  /** Use this ingredient in the slot (this recipe only); `null` goes back to what the recipe lists. */
+  withSwap(slot: string, itemId: string | null): RecipeVariant {
+    const swaps = { ...(this.data.swaps ?? {}) };
+    if (itemId) swaps[slot] = itemId; else delete swaps[slot];
+    return this.with({ swaps });
   }
 
   withRemoved(slot: string, removed: boolean): RecipeVariant {
