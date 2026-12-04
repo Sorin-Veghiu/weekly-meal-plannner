@@ -32,8 +32,8 @@
   // From Zero Trust -> Access -> Applications -> your app. Neither value is a secret.
   // Until both are filled in, every /api request is refused (the Worker fails closed).
   "vars": {
-    "ACCESS_TEAM_DOMAIN": "REPLACE_WITH_TEAM_NAME.cloudflareaccess.com",
-    "ACCESS_AUD": "REPLACE_WITH_ACCESS_APPLICATION_AUD_TAG"
+    "ACCESS_TEAM_DOMAIN": "sorin-veghiu.cloudflareaccess.com",
+    "ACCESS_AUD": "2924ef9f6f64c220b68cabe2e42384e6d53b193a0837fc3b95ebc8b0a29f09ed"
   },
 
   "observability": { "enabled": true },
@@ -43,8 +43,8 @@
   // Keep ACCESS_* in step with "vars" above once Access is set up.
   "previews": {
     "vars": {
-      "ACCESS_TEAM_DOMAIN": "REPLACE_WITH_TEAM_NAME.cloudflareaccess.com",
-      "ACCESS_AUD": "REPLACE_WITH_ACCESS_APPLICATION_AUD_TAG"
+      "ACCESS_TEAM_DOMAIN": "sorin-veghiu.cloudflareaccess.com",
+      "ACCESS_AUD": "2924ef9f6f64c220b68cabe2e42384e6d53b193a0837fc3b95ebc8b0a29f09ed"
     },
     "d1_databases": [
       {
