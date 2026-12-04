@@ -6,7 +6,7 @@ Romanian / English. Recipes are reflux-friendly by default, and the shopping lis
 
 ## What it does
 
-- **12 dinner recipes** (from the *Cine rapide* planner), each with a choice of meat and side dish.
+- **12 dinner recipes** each with a choice of meat and side dish.
 - **Edit any recipe**:
   - swap an ingredient for one of its alternatives, change the amount, or remove it
   - add your own ingredients
