@@ -126,6 +126,38 @@ const shots = process.argv[3];
   await page.goto(base + "/#/plan");
   await page.waitForSelector(".prow");
 
+  // calories: an added ingredient with no calories makes the total incomplete until you give them or look them up
+  await page.goto(base + "/#/recipe/r8"); // a recipe nothing above has edited
+  await page.waitForSelector(".detail h2");
+  const kcalText = async () => (await page.locator(".detail .meta").textContent()).replace(/\s+/g, " ");
+  assert.match(await kcalText(), /≈ \d+ kcal/, "book figure shows");
+  assert.equal(await page.locator(".kcal-panel").count(), 0, "nothing to fill in yet");
+  await page.getByRole("button", { name: /Edit ingredients/ }).click();
+  await page.getByPlaceholder("Ingredient").fill("Dragonfruit");
+  await page.getByPlaceholder("Amount (optional)").fill("100");
+  await page.locator("form.add-ing button[type=submit]").click();
+  await page.getByRole("button", { name: /Done/ }).click();
+  await page.locator(".kcal-panel").waitFor();
+  assert.match(await kcalText(), /≥ \d+ kcal/, "incomplete total is marked");
+  // this browser has no login, so the real Worker answers 401: the app says so instead of failing silently
+  await page.getByRole("button", { name: /Look up online/ }).click();
+  await page.getByText(/Sign in to look things up/).waitFor();
+  // a database outage (502) is reported differently from a missing login
+  await page.route("**/api/nutrition/search*", (route) => route.fulfill({ status: 502, json: { error: "lookup_unavailable" } }));
+  await page.getByRole("button", { name: /Look up online/ }).click();
+  await page.getByText(/Lookup isn't working right now/).waitFor();
+  await page.unroute("**/api/nutrition/search*");
+  // with a database answer, picking a hit fills the number in
+  await page.route("**/api/nutrition/search*", (route) => route.fulfill({ json: { results: [{ name: "Dragon fruit, raw", kcal100: 60 }] } }));
+  await page.getByRole("button", { name: /Look up online/ }).click();
+  await page.getByRole("button", { name: /Dragon fruit, raw — 60/ }).click();
+  await page.waitForFunction(() => /≈ \d+ kcal/.test(document.querySelector(".detail .meta").textContent));
+  assert.equal(await page.locator(".kcal-panel").count(), 0, "nothing left to fill in");
+  await shot("06c-kcal");
+  await page.unroute("**/api/nutrition/search*");
+  await page.goto(base + "/#/plan");
+  await page.waitForSelector(".prow");
+
   // persistence across reload
   await page.reload();
   await page.waitForSelector(".prow");

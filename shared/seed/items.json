@@ -10,7 +10,8 @@
    "method": "strip",
    "minutes": 5,
    "category": "chicken"
-  }
+  },
+  "kcal100": 120
  },
  "chicken_thigh": {
   "name": {
@@ -23,7 +24,8 @@
    "method": "strip",
    "minutes": 7,
    "category": "chicken"
-  }
+  },
+  "kcal100": 121
  },
  "turkey_breast": {
   "name": {
@@ -36,7 +38,8 @@
    "method": "strip",
    "minutes": 5,
    "category": "chicken"
-  }
+  },
+  "kcal100": 114
  },
  "beef_steak": {
   "name": {
@@ -49,7 +52,8 @@
    "method": "steak",
    "minutes": 3,
    "category": "beef"
-  }
+  },
+  "kcal100": 150
  },
  "pork_tenderloin": {
   "name": {
@@ -62,7 +66,8 @@
    "method": "medallion",
    "minutes": 4,
    "category": "pork"
-  }
+  },
+  "kcal100": 120
  },
  "beef_mince": {
   "name": {
@@ -75,7 +80,8 @@
    "method": "mince",
    "minutes": 7,
    "category": "beef"
-  }
+  },
+  "kcal100": 190
  },
  "turkey_mince": {
   "name": {
@@ -88,7 +94,8 @@
    "method": "mince",
    "minutes": 7,
    "category": "chicken"
-  }
+  },
+  "kcal100": 150
  },
  "chicken_mince": {
   "name": {
@@ -101,7 +108,8 @@
    "method": "mince",
    "minutes": 7,
    "category": "chicken"
-  }
+  },
+  "kcal100": 143
  },
  "pork_chop": {
   "name": {
@@ -114,7 +122,8 @@
    "method": "chop",
    "minutes": 5,
    "category": "pork"
-  }
+  },
+  "kcal100": 150
  },
  "turkey_steak": {
   "name": {
@@ -127,7 +136,8 @@
    "method": "chop",
    "minutes": 4,
    "category": "chicken"
-  }
+  },
+  "kcal100": 114
  },
  "smoked_chicken": {
   "name": {
@@ -140,7 +150,8 @@
    "method": "readyDice",
    "minutes": 2,
    "category": "chicken"
-  }
+  },
+  "kcal100": 110
  },
  "smoked_turkey": {
   "name": {
@@ -153,7 +164,8 @@
    "method": "readyDice",
    "minutes": 2,
    "category": "chicken"
-  }
+  },
+  "kcal100": 105
  },
  "ham": {
   "name": {
@@ -166,7 +178,8 @@
    "method": "readyDice",
    "minutes": 2,
    "category": "pork"
-  }
+  },
+  "kcal100": 110
  },
  "sweet_potato": {
   "name": {
@@ -180,7 +193,8 @@
    "amount": 300,
    "unit": "g",
    "minutes": 25
-  }
+  },
+  "kcal100": 86
  },
  "basmati_rice": {
   "name": {
@@ -194,7 +208,8 @@
    "amount": 150,
    "unit": "g",
    "minutes": 17
-  }
+  },
+  "kcal100": 350
  },
  "potatoes": {
   "name": {
@@ -208,7 +223,8 @@
    "amount": 400,
    "unit": "g",
    "minutes": 15
-  }
+  },
+  "kcal100": 77
  },
  "wholegrain_bread": {
   "name": {
@@ -222,6 +238,10 @@
    "amount": 4,
    "unit": "slice",
    "minutes": 3
+  },
+  "kcal100": 250,
+  "gramsPer": {
+   "slice": 35
   }
  },
  "couscous": {
@@ -236,7 +256,8 @@
    "amount": 100,
    "unit": "g",
    "minutes": 6
-  }
+  },
+  "kcal100": 360
  },
  "pita": {
   "name": {
@@ -244,7 +265,11 @@
    "en": "pita bread"
   },
   "aisle": "bakery",
-  "shelf": "Pita Brot / Pita Taschen (Brotregal)"
+  "shelf": "Pita Brot / Pita Taschen (Brotregal)",
+  "kcal100": 275,
+  "gramsPer": {
+   "pc": 60
+  }
  },
  "tortilla": {
   "name": {
@@ -252,7 +277,11 @@
    "en": "large wholegrain tortilla"
   },
   "aisle": "bakery",
-  "shelf": "Vollkorn Tortilla Wraps"
+  "shelf": "Vollkorn Tortilla Wraps",
+  "kcal100": 300,
+  "gramsPer": {
+   "pc": 45
+  }
  },
  "flatbread": {
   "name": {
@@ -260,7 +289,11 @@
    "en": "Turkish flatbread"
   },
   "aisle": "bakery",
-  "shelf": "Fladenbrot"
+  "shelf": "Fladenbrot",
+  "kcal100": 290,
+  "gramsPer": {
+   "pc": 60
+  }
  },
  "lime": {
   "name": {
@@ -269,7 +302,11 @@
   },
   "aisle": "produce",
   "shelf": "Limette",
-  "irritant": "citrus"
+  "irritant": "citrus",
+  "kcal100": 30,
+  "gramsPer": {
+   "pc": 67
+  }
  },
  "lemon": {
   "name": {
@@ -278,7 +315,12 @@
   },
   "aisle": "produce",
   "shelf": "Zitrone",
-  "irritant": "citrus"
+  "irritant": "citrus",
+  "kcal100": 29,
+  "gramsPer": {
+   "pc": 85,
+   "tsp": 5
+  }
  },
  "white_cabbage": {
   "name": {
@@ -290,7 +332,8 @@
   "prep": {
    "ro": "Toacă fin varza în fâșii de 2–3 mm.",
    "en": "Shred the cabbage into 2–3 mm ribbons."
-  }
+  },
+  "kcal100": 25
  },
  "sweetcorn": {
   "name": {
@@ -302,6 +345,10 @@
   "prep": {
    "ro": "Scurge porumbul în sită.",
    "en": "Drain the corn in a sieve."
+  },
+  "kcal100": 80,
+  "gramsPer": {
+   "can": 140
   }
  },
  "red_onion": {
@@ -315,6 +362,10 @@
   "prep": {
    "ro": "Curăță ceapa și taie-o în semirondele cât mai subțiri.",
    "en": "Peel the onion and slice it into very thin half-moons."
+  },
+  "kcal100": 40,
+  "gramsPer": {
+   "pc": 110
   }
  },
  "onion": {
@@ -324,7 +375,11 @@
   },
   "aisle": "produce",
   "shelf": "Zwiebel",
-  "irritant": "onion"
+  "irritant": "onion",
+  "kcal100": 40,
+  "gramsPer": {
+   "pc": 150
+  }
  },
  "spring_onion_green": {
   "name": {
@@ -336,6 +391,10 @@
   "prep": {
    "ro": "Taie doar partea verde a cepei în rondele subțiri.",
    "en": "Slice only the green part of the spring onion thinly."
+  },
+  "kcal100": 32,
+  "gramsPer": {
+   "stalk": 15
   }
  },
  "cucumber": {
@@ -348,6 +407,10 @@
   "prep": {
    "ro": "Spală castravetele și taie-l în rondele subțiri (sau jumătăți de rondele).",
    "en": "Wash the cucumber and slice it thinly (or into half-moons)."
+  },
+  "kcal100": 15,
+  "gramsPer": {
+   "pc": 300
   }
  },
  "garlic": {
@@ -357,7 +420,11 @@
   },
   "aisle": "produce",
   "shelf": "Knoblauch",
-  "irritant": "garlic"
+  "irritant": "garlic",
+  "kcal100": 149,
+  "gramsPer": {
+   "clove": 4
+  }
  },
  "dill": {
   "name": {
@@ -365,7 +432,12 @@
    "en": "dill"
   },
   "aisle": "produce",
-  "shelf": "Dille"
+  "shelf": "Dille",
+  "kcal100": 43,
+  "gramsPer": {
+   "handful": 10,
+   "tsp": 1
+  }
  },
  "parsley": {
   "name": {
@@ -373,7 +445,11 @@
    "en": "parsley"
   },
   "aisle": "produce",
-  "shelf": "Petersilie"
+  "shelf": "Petersilie",
+  "kcal100": 36,
+  "gramsPer": {
+   "handful": 15
+  }
  },
  "tomato": {
   "name": {
@@ -386,6 +462,10 @@
   "prep": {
    "ro": "Spală roșia, scoate cotorul verde și taie-o felii subțiri.",
    "en": "Wash the tomato, cut out the green stem and slice it thinly."
+  },
+  "kcal100": 18,
+  "gramsPer": {
+   "pc": 120
   }
  },
  "cherry_tomatoes": {
@@ -399,7 +479,8 @@
   "prep": {
    "ro": "Spală roșiile cherry și taie-le în jumătate.",
    "en": "Wash the cherry tomatoes and halve them."
-  }
+  },
+  "kcal100": 18
  },
  "baby_spinach": {
   "name": {
@@ -411,6 +492,10 @@
   "prep": {
    "ro": "Clătește spanacul în sită și scutură-l bine de apă.",
    "en": "Rinse the spinach in a sieve and shake off the water."
+  },
+  "kcal100": 23,
+  "gramsPer": {
+   "handful": 30
   }
  },
  "lettuce": {
@@ -423,7 +508,8 @@
   "prep": {
    "ro": "Spală salata frunză cu frunză și rupe-o cu mâna în bucăți cât o carte de joc.",
    "en": "Wash the lettuce leaf by leaf and tear it by hand into playing-card-sized pieces."
-  }
+  },
+  "kcal100": 15
  },
  "carrot": {
   "name": {
@@ -435,6 +521,10 @@
   "prep": {
    "ro": "Curăță morcovul și rade-l pe partea cu găuri mari a răzătoarei.",
    "en": "Peel the carrot and grate it on the large holes of the grater."
+  },
+  "kcal100": 41,
+  "gramsPer": {
+   "pc": 70
   }
  },
  "baby_carrots": {
@@ -447,7 +537,8 @@
   "prep": {
    "ro": "Spală morcovii baby; pe cei mai groși taie-i în jumătate pe lung.",
    "en": "Rinse the baby carrots; halve the thicker ones lengthways."
-  }
+  },
+  "kcal100": 41
  },
  "radishes": {
   "name": {
@@ -459,7 +550,8 @@
   "prep": {
    "ro": "Taie codițele ridichilor și feliază-le subțire.",
    "en": "Trim the radish ends and slice them thinly."
-  }
+  },
+  "kcal100": 16
  },
  "broccoli": {
   "name": {
@@ -467,7 +559,8 @@
    "en": "broccoli"
   },
   "aisle": "produce",
-  "shelf": "Brokkoli"
+  "shelf": "Brokkoli",
+  "kcal100": 34
  },
  "zucchini": {
   "name": {
@@ -475,7 +568,11 @@
    "en": "zucchini"
   },
   "aisle": "produce",
-  "shelf": "Zucchini"
+  "shelf": "Zucchini",
+  "kcal100": 17,
+  "gramsPer": {
+   "pc": 200
+  }
  },
  "green_beans": {
   "name": {
@@ -483,7 +580,8 @@
    "en": "green beans (frozen is fine)"
   },
   "aisle": "frozen",
-  "shelf": "Fisolen (TK)"
+  "shelf": "Fisolen (TK)",
+  "kcal100": 31
  },
  "cauliflower": {
   "name": {
@@ -491,7 +589,8 @@
    "en": "cauliflower"
   },
   "aisle": "produce",
-  "shelf": "Karfiol"
+  "shelf": "Karfiol",
+  "kcal100": 25
  },
  "butter": {
   "name": {
@@ -499,7 +598,11 @@
    "en": "butter"
   },
   "aisle": "dairy",
-  "shelf": "Butter"
+  "shelf": "Butter",
+  "kcal100": 717,
+  "gramsPer": {
+   "tbsp": 14
+  }
  },
  "greek_yogurt": {
   "name": {
@@ -507,7 +610,11 @@
    "en": "Greek yogurt 2%"
   },
   "aisle": "dairy",
-  "shelf": "Griechisches Joghurt / Joghurt griechischer Art (Lidl: Milbona)"
+  "shelf": "Griechisches Joghurt / Joghurt griechischer Art (Lidl: Milbona)",
+  "kcal100": 97,
+  "gramsPer": {
+   "tbsp": 17
+  }
  },
  "light_mayo": {
   "name": {
@@ -515,7 +622,8 @@
    "en": "light mayonnaise"
   },
   "aisle": "pantry",
-  "shelf": "Mayonnaise light"
+  "shelf": "Mayonnaise light",
+  "kcal100": 270
  },
  "light_feta": {
   "name": {
@@ -523,7 +631,8 @@
    "en": "light feta"
   },
   "aisle": "dairy",
-  "shelf": "Feta light / Schafkäse light (Lidl: Eridanous)"
+  "shelf": "Feta light / Schafkäse light (Lidl: Eridanous)",
+  "kcal100": 190
  },
  "eggs": {
   "name": {
@@ -531,7 +640,11 @@
    "en": "eggs"
   },
   "aisle": "dairy",
-  "shelf": "Eier"
+  "shelf": "Eier",
+  "kcal100": 143,
+  "gramsPer": {
+   "pc": 55
+  }
  },
  "light_cheese": {
   "name": {
@@ -539,7 +652,8 @@
    "en": "light cheese"
   },
   "aisle": "dairy",
-  "shelf": "Gouda light"
+  "shelf": "Gouda light",
+  "kcal100": 250
  },
  "cottage_cheese": {
   "name": {
@@ -547,7 +661,8 @@
    "en": "cottage cheese"
   },
   "aisle": "dairy",
-  "shelf": "Hüttenkäse (körniger Frischkäse)"
+  "shelf": "Hüttenkäse (körniger Frischkäse)",
+  "kcal100": 98
  },
  "olive_oil": {
   "name": {
@@ -555,7 +670,12 @@
    "en": "olive oil"
   },
   "aisle": "pantry",
-  "shelf": "Olivenöl"
+  "shelf": "Olivenöl",
+  "kcal100": 884,
+  "gramsPer": {
+   "tsp": 4.5,
+   "ml": 0.92
+  }
  },
  "salt": {
   "name": {
@@ -563,7 +683,12 @@
    "en": "salt"
   },
   "aisle": "pantry",
-  "shelf": "Salz"
+  "shelf": "Salz",
+  "kcal100": 0,
+  "gramsPer": {
+   "tsp": 6,
+   "pinch": 0.4
+  }
  },
  "sweet_paprika": {
   "name": {
@@ -571,7 +696,11 @@
    "en": "sweet paprika"
   },
   "aisle": "pantry",
-  "shelf": "Paprikapulver edelsüß"
+  "shelf": "Paprikapulver edelsüß",
+  "kcal100": 282,
+  "gramsPer": {
+   "tsp": 2.3
+  }
  },
  "smoked_paprika": {
   "name": {
@@ -579,7 +708,11 @@
    "en": "smoked paprika (mild)"
   },
   "aisle": "pantry",
-  "shelf": "Paprika geräuchert, mild"
+  "shelf": "Paprika geräuchert, mild",
+  "kcal100": 282,
+  "gramsPer": {
+   "tsp": 2.3
+  }
  },
  "cumin": {
   "name": {
@@ -587,7 +720,11 @@
    "en": "cumin"
   },
   "aisle": "pantry",
-  "shelf": "Kreuzkümmel"
+  "shelf": "Kreuzkümmel",
+  "kcal100": 375,
+  "gramsPer": {
+   "tsp": 2
+  }
  },
  "garlic_powder": {
   "name": {
@@ -596,7 +733,11 @@
   },
   "aisle": "pantry",
   "shelf": "Knoblauchpulver",
-  "irritant": "garlic"
+  "irritant": "garlic",
+  "kcal100": 331,
+  "gramsPer": {
+   "tsp": 3
+  }
  },
  "oregano": {
   "name": {
@@ -604,7 +745,11 @@
    "en": "oregano"
   },
   "aisle": "pantry",
-  "shelf": "Oregano"
+  "shelf": "Oregano",
+  "kcal100": 265,
+  "gramsPer": {
+   "tsp": 1
+  }
  },
  "thyme": {
   "name": {
@@ -612,7 +757,11 @@
    "en": "thyme"
   },
   "aisle": "pantry",
-  "shelf": "Thymian"
+  "shelf": "Thymian",
+  "kcal100": 276,
+  "gramsPer": {
+   "tsp": 1
+  }
  },
  "rosemary": {
   "name": {
@@ -620,7 +769,11 @@
    "en": "rosemary"
   },
   "aisle": "pantry",
-  "shelf": "Rosmarin"
+  "shelf": "Rosmarin",
+  "kcal100": 331,
+  "gramsPer": {
+   "tsp": 1.2
+  }
  },
  "mustard": {
   "name": {
@@ -629,7 +782,11 @@
   },
   "aisle": "pantry",
   "shelf": "Senf (mittelscharf / Dijon)",
-  "irritant": "mustard"
+  "irritant": "mustard",
+  "kcal100": 66,
+  "gramsPer": {
+   "tsp": 5
+  }
  },
  "balsamic": {
   "name": {
@@ -638,7 +795,11 @@
   },
   "aisle": "pantry",
   "shelf": "Aceto Balsamico",
-  "irritant": "vinegar"
+  "irritant": "vinegar",
+  "kcal100": 88,
+  "gramsPer": {
+   "tsp": 5
+  }
  },
  "flour": {
   "name": {
@@ -646,7 +807,8 @@
    "en": "plain flour"
   },
   "aisle": "pantry",
-  "shelf": "Weizenmehl glatt (Type 480)"
+  "shelf": "Weizenmehl glatt (Type 480)",
+  "kcal100": 364
  },
  "wholegrain_flour": {
   "name": {
@@ -654,7 +816,8 @@
    "en": "wholegrain flour"
   },
   "aisle": "pantry",
-  "shelf": "Vollkornmehl"
+  "shelf": "Vollkornmehl",
+  "kcal100": 340
  },
  "baking_powder": {
   "name": {
@@ -662,7 +825,11 @@
    "en": "baking powder"
   },
   "aisle": "pantry",
-  "shelf": "Backpulver"
+  "shelf": "Backpulver",
+  "kcal100": 53,
+  "gramsPer": {
+   "tsp": 4
+  }
  },
  "dry_yeast": {
   "name": {
@@ -670,7 +837,8 @@
    "en": "dry yeast"
   },
   "aisle": "pantry",
-  "shelf": "Trockengerm"
+  "shelf": "Trockengerm",
+  "kcal100": 325
  },
  "sugar": {
   "name": {
@@ -678,7 +846,11 @@
    "en": "sugar"
   },
   "aisle": "pantry",
-  "shelf": "Zucker"
+  "shelf": "Zucker",
+  "kcal100": 387,
+  "gramsPer": {
+   "tsp": 4
+  }
  },
  "water": {
   "name": {
@@ -686,6 +858,7 @@
    "en": "water"
   },
   "aisle": "none",
-  "shelf": ""
+  "shelf": "",
+  "kcal100": 0
  }
 }

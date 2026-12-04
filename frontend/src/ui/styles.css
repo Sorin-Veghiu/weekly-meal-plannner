@@ -208,3 +208,10 @@ textarea.paste, .imp-card textarea { width: 100%; font-size: 16px; padding: 12px
 .shop li { flex-wrap: wrap; }
 .shop li .itemtools, .shop li .editrow { flex: 0 0 100%; margin: 0 0 4px 38px; }
 .shop li .itemtools .btn { flex: none; }
+
+.kcal-panel { background: var(--card); border-radius: 14px; padding: 10px 12px; margin: 12px 0; }
+.kcal-panel summary { font-weight: 700; min-height: 44px; display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.nrow { border-top: 1px solid var(--line); padding: 10px 0; }
+.nrow input { flex: 1 1 140px; min-height: 44px; padding: 8px 10px; border-radius: 10px; border: 2px solid var(--line); background: var(--bg); font-size: 16px; color: inherit; }
+.hits { list-style: none; padding: 0; margin: 6px 0 0; display: grid; gap: 6px; }
+.hits .btn { width: 100%; text-align: left; white-space: normal; }

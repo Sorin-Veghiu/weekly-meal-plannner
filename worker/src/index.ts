@@ -3,6 +3,7 @@ import type { Env } from "./env";
 import { createApp } from "./http/app";
 import { D1DocumentRepository } from "./repositories/D1DocumentRepository";
 import { D1UserRepository } from "./repositories/D1UserRepository";
+import { OpenFoodFactsLookup } from "./services/OpenFoodFactsLookup";
 import { SyncService } from "./services/SyncService";
 
 /** Composition root: the only place concrete classes are chosen. */
@@ -11,6 +12,7 @@ function build(env: Env) {
   return createApp({
     authenticator: () => createAuthenticator(env),
     sync: new SyncService(new D1UserRepository(env.DB), new D1DocumentRepository(env.DB), clock),
+    nutrition: new OpenFoodFactsLookup(),
     clock
   });
 }

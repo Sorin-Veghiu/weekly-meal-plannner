@@ -1,4 +1,4 @@
-import type { WireDocumentKind } from "../../shared/contract";
+import type { NutritionHit, WireDocumentKind } from "../../shared/contract";
 
 /** Interfaces the services depend on (Dependency Inversion). Concrete classes live in auth/ and repositories/. */
 export interface Identity { email: string; }
@@ -30,8 +30,11 @@ export interface DocumentRepository {
   upsertNewer(userId: string, docs: StoredDocument[]): Promise<number>;
 }
 
+/** Looks a food up in an online nutrition database. Throws ServiceError(502) if the database cannot be reached. */
+export interface NutritionLookup { search(query: string): Promise<NutritionHit[]>; }
+
 export class ServiceError extends Error {
-  constructor(readonly status: 400 | 401 | 403 | 413 | 503, readonly code: string, message?: string) {
+  constructor(readonly status: 400 | 401 | 403 | 413 | 502 | 503, readonly code: string, message?: string) {
     super(message ?? code);
   }
 }

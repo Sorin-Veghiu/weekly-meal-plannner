@@ -17,6 +17,10 @@ export interface SyncRequest { documents: WireDocument[]; }
 export interface SyncResponse { documents: WireDocument[]; accepted: number; server_time: number; }
 export interface MeResponse { email: string; }
 
+/** One food from the nutrition database lookup. */
+export interface NutritionHit { name: string; kcal100: number; }
+export interface NutritionSearchResponse { results: NutritionHit[]; }
+
 /** Server-enforced limits. The client stays under them; the server does not trust that. */
 export const LIMITS = {
   maxDocsPerRequest: 500,

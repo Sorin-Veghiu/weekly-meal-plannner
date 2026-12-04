@@ -15,6 +15,7 @@ Romanian / English. Recipes are reflux-friendly by default, and the shopping lis
 - **1–6 servings.** Every quantity rescales, including amounts written inside the steps (for example the rice water, or "cook in 2 batches").
 - **Beginner steps.** Each step has the exact hob setting (1–9 on an electric hob), a timer, what "done" looks like, why it matters, and safety notes. Cooking terms like *simmer* or *rest* are underlined; tap one for an explanation.
 - **Cook mode.** One step per screen in large text, with a timer. Swipe or tap to move between steps, and the screen stays on.
+- **Calories that follow your edits.** Swap, remove or add an ingredient and the kcal per serving changes. For your own ingredients, type the calories or look them up online; the lookup goes through the app's server, so nothing is sent from your phone to a third party.
 - **Reflux note on every recipe.** It lists the common triggers the default version leaves out (tomato, citrus, raw onion, garlic, mustard, vinegar), and warns if you add one back.
 - **Calendar weeks.** Every week has its own plan (breakfast, lunch, dinner for each day). Step back and forward with the arrows, or jump to this week. Nothing is planned in a week until you plan it.
 - **Shopping list you can edit.** The list adds up the week's quantities and groups items by aisle. Tick items off, remove one you already have, type your own amount over the computed one, or add things that aren't in any recipe. "Put removed items back" undoes removals. The list belongs to the week shown, and syncs like everything else.
@@ -99,5 +100,5 @@ cd frontend && node e2e/sync.e2e.cjs http://localhost:8787
 ## Limits
 
 - iOS may clear a home-screen app's data if it isn't opened for several weeks. With an account the data is safe on the server; without one, export a backup now and then.
-- Calories are the cookbooks' figures per serving and are not recalculated when you edit ingredients. Own recipes show no calories.
+- Calories are estimates. A built-in recipe starts from its cookbook figure and moves by what your edits add or remove, using typical values per 100 g. Your own recipes are summed from their ingredients. An ingredient with no calories yet makes the total show as "≥" until you type its value or look it up (Open Food Facts, a community database whose labels can contain mistakes).
 - Pasted recipe steps are kept exactly as written; the app does not rewrite them into beginner detail.
