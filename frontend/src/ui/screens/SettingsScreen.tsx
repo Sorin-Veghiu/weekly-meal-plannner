@@ -79,6 +79,8 @@ export function SettingsScreen() {
         <h4>{t.installTitle}</h4>
         <p className="small">{t.installSteps}</p>
       </section>
+
+      <p className="small muted" data-testid="app-version">{t.version}: {__APP_VERSION__}</p>
       <Toast message={toast} />
     </div>
   );

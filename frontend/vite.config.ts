@@ -8,8 +8,12 @@ const seed = fileURLToPath(new URL("../shared/seed", import.meta.url));
 const shared = fileURLToPath(new URL("../shared", import.meta.url));
 
 // Relative base so the same build works at "/" (Cloudflare) and "/weekly-meal-planner/" (GitHub Pages).
+// Shown in Settings so it is always clear which build a device is running. Cloudflare's builder provides the commit.
+const version = (process.env.WORKERS_CI_COMMIT_SHA ?? process.env.GITHUB_SHA ?? "").slice(0, 7) || `dev ${new Date().toISOString().slice(0, 16).replace("T", " ")}`;
+
 export default defineConfig({
   base: "./",
+  define: { __APP_VERSION__: JSON.stringify(version) },
   resolve: { alias: { "@seed": seed, "@shared": shared } },
   server: { fs: { allow: [".", seed, shared] }, proxy: { "/api": "http://localhost:8787" } },
   plugins: [
