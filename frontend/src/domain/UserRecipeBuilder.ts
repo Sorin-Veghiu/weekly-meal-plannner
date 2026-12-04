@@ -78,8 +78,8 @@ export class UserRecipeBuilder {
     const text = ` ${w.join(" ")} `;
     let best: { id: string; score: number } | null = null;
     for (const id of this.catalog.itemIds) {
-      for (const lang of ["ro", "en"] as const) {
-        const candidate = words(this.catalog.itemName(id, lang).replace(/\([^)]*\)/g, " ")).join(" ");
+      for (const name of this.catalog.itemNames(id)) {
+        const candidate = words(name.replace(/\([^)]*\)/g, " ")).join(" ");
         if (!candidate) continue;
         if (text.includes(` ${candidate} `)) {
           // the whole item name appears in the line: exact match beats containment

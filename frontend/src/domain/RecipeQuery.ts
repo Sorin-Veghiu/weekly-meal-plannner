@@ -23,9 +23,9 @@ export class RecipeQuery {
       if (!this.passesFilter(r, filter)) continue;
       if (!q) { out.push({ resolved: r }); continue; }
       const current = [r.recipe.title.ro, r.recipe.title.en,
-        ...r.ingredients.flatMap((i) => (i.itemId ? [this.catalog.itemName(i.itemId, "ro"), this.catalog.itemName(i.itemId, "en")] : i.customName ? [i.customName] : []))];
+        ...r.ingredients.flatMap((i) => (i.itemId ? this.catalog.itemNames(i.itemId) : i.customName ? [i.customName] : []))];
       if (current.some((s) => norm(s).includes(q))) { out.push({ resolved: r }); continue; }
-      const alt = this.alternativeIds(r).find((id) => norm(`${this.catalog.itemName(id, "ro")} ${this.catalog.itemName(id, "en")}`).includes(q));
+      const alt = this.alternativeIds(r).find((id) => norm(this.catalog.itemNames(id).join(" ")).includes(q));
       if (alt) out.push({ resolved: r, viaOption: this.catalog.itemName(alt, lang) });
     }
     return out;

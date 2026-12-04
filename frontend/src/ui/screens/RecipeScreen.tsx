@@ -131,6 +131,10 @@ function IngredientRow({ ing, editing, recipeId, factor }: { ing: ResolvedIngred
   const removed = !ing.custom && ing.kind === "ingredient" && s.variants.get(recipeId).isRemoved(ing.slot);
   const ref = ing.options.find((o) => o.itemId)?.itemId;
   const omittedName = ref ? s.catalog.itemName(ref, lang) : "";
+  // ingredients merged into one another can leave the same choice twice: show it once
+  const firstSame = (i: number) => ing.options.findIndex((x) => x.itemId === ing.options[i].itemId);
+  const distinct = ing.options.filter((_, i) => firstSame(i) === i);
+  const chosenIdx = ing.options[ing.optionIndex] ? firstSame(ing.optionIndex) : ing.optionIndex;
   const editableAmount = !ing.quantity.isToTaste && !ing.omitted && ing.slot !== "panOil";
 
   if (ing.omitted && !editing) return null;
@@ -143,11 +147,11 @@ function IngredientRow({ ing, editing, recipeId, factor }: { ing: ResolvedIngred
         {shelf && !ing.omitted && <span className="de">{shelf}</span>}
         {editing && (
           <span className="edit">
-            {ing.options.length > 1 && (
+            {distinct.length > 1 && (
               <span className="alts" role="radiogroup" aria-label={t.choose}>
-                {ing.options.map((o, idx) => (
-                  <button key={idx} type="button" role="radio" aria-checked={idx === ing.optionIndex && !removed}
-                    className={idx === ing.optionIndex && !removed ? "on" : ""}
+                {ing.options.map((o, idx) => idx !== firstSame(idx) ? null : (
+                  <button key={idx} type="button" role="radio" aria-checked={idx === chosenIdx && !removed}
+                    className={idx === chosenIdx && !removed ? "on" : ""}
                     onClick={() => update((v) => v.withRemoved(ing.slot, false).withChoice(ing.slot, idx))}>
                     {o.itemId ? s.catalog.itemName(o.itemId, lang) : t.leaveOut}
                     {o.itemId && s.catalog.item(o.itemId).irritant ? " ⚠" : ""}

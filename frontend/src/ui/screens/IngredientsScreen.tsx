@@ -1,12 +1,14 @@
 import { useState } from "react";
 import { IngredientError, type IngredientRow } from "../../application/services";
+import { OfflineError, SignedOutError } from "../../application/ports";
 import type { Aisle } from "../../domain/SeedTypes";
 import { useLang, useServices } from "../AppContext";
 import type { Route } from "../hooks";
 
 const AISLES: Aisle[] = ["produce", "meat", "deli", "dairy", "bakery", "frozen", "pantry"];
-interface Form { ro: string; en: string; aisle: Aisle; shelf: string; kcal: string }
-const blank: Form = { ro: "", en: "", aisle: "produce", shelf: "", kcal: "" };
+interface Form { ro: string; en: string; aisle: Aisle; shelf: string; kcal: string; grams: string }
+const num = (x: string) => (x.trim() === "" ? undefined : Number(x.replace(",", ".")));
+const blank: Form = { ro: "", en: "", aisle: "produce", shelf: "", kcal: "", grams: "" };
 
 /** The list of every ingredient: rename it (all recipes follow), add new ones, delete the unused. */
 export function IngredientsScreen({ go }: { go: (r: Route) => void }) {
@@ -16,22 +18,37 @@ export function IngredientsScreen({ go }: { go: (r: Route) => void }) {
   const [open, setOpen] = useState<string | null>(null); // an id, or "new"
   const [form, setForm] = useState<Form>(blank);
   const [problem, setProblem] = useState("");
+  const [hits, setHits] = useState<{ name: string; kcal100: number }[] | null>(null);
+  const [looking, setLooking] = useState(false);
+  const [mergeInto, setMergeInto] = useState("");
 
   const norm = (x: string) => x.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-  const rows = s.ingredients.list()
-    .filter((r) => !q.trim() || norm(`${r.name.ro} ${r.name.en}`).includes(norm(q.trim())))
+  const all = s.ingredients.list().sort((a, b) => a.name[lang].localeCompare(b.name[lang], lang));
+  const rows = all
+    .filter((r) => !q.trim() || norm(s.catalog.itemNames(r.id).join(" ")).includes(norm(q.trim())))
     .sort((a, b) => a.name[lang].localeCompare(b.name[lang], lang));
 
   const edit = (r: IngredientRow) => {
     setProblem(""); setOpen(r.id);
-    setForm({ ro: r.name.ro, en: r.name.en, aisle: r.aisle === "none" ? "pantry" : r.aisle, shelf: r.shelf, kcal: r.kcal100 === undefined ? "" : String(r.kcal100) });
+    setForm({ ro: r.name.ro, en: r.name.en, aisle: r.aisle === "none" ? "pantry" : r.aisle, shelf: r.shelf, kcal: r.kcal100 === undefined ? "" : String(r.kcal100), grams: r.gramsPerPiece === undefined ? "" : String(r.gramsPerPiece) });
+    setHits(null); setMergeInto("");
   };
   const add = () => { setProblem(""); setOpen("new"); setForm(blank); };
   const explain = (e: unknown) => setProblem(e instanceof IngredientError ? t.ingredientErrors[e.code] : t.spaceFailed);
-  const input = () => ({ ro: form.ro, en: form.en, aisle: form.aisle, shelf: form.shelf, kcal100: form.kcal.trim() === "" ? undefined : Number(form.kcal.replace(",", ".")) });
+  const input = () => ({ ro: form.ro, en: form.en, aisle: form.aisle, shelf: form.shelf, kcal100: num(form.kcal), gramsPerPiece: num(form.grams) });
   const save = () => {
     try { if (open === "new") s.ingredients.add(input()); else if (open) s.ingredients.update(open, input()); setOpen(null); setProblem(""); }
     catch (e) { explain(e); }
+  };
+  const lookup = async () => {
+    setLooking(true); setProblem(""); setHits(null);
+    try {
+      const found = await s.nutrition.search(form.en.trim() || form.ro.trim());
+      setHits(found);
+      if (!found.length) setProblem(t.lookupNone);
+    } catch (e) {
+      setProblem(e instanceof OfflineError ? t.lookupOffline : e instanceof SignedOutError ? t.lookupSignedOut : t.lookupFailed);
+    } finally { setLooking(false); }
   };
   const run = (fn: () => void, ask?: string) => {
     if (ask && !confirm(ask)) return;
@@ -50,6 +67,13 @@ export function IngredientsScreen({ go }: { go: (r: Route) => void }) {
       </label>
       <label>{t.ingShelf}<input value={form.shelf} maxLength={80} onChange={(e) => setForm({ ...form, shelf: e.target.value })} /></label>
       <label>{t.ingKcal}<input inputMode="decimal" value={form.kcal} maxLength={5} onChange={(e) => setForm({ ...form, kcal: e.target.value })} /></label>
+      <button type="button" className="btn ghost" disabled={looking || !(form.en.trim() || form.ro.trim())} onClick={lookup}>{looking ? t.looking : `🔎 ${t.lookup}`}</button>
+      {hits && hits.length > 0 && (
+        <ul className="hits">
+          {hits.map((h) => <li key={h.name}><button type="button" className="btn ghost" onClick={() => { setForm({ ...form, kcal: String(h.kcal100) }); setHits(null); }}>{h.name} — {h.kcal100} {t.kcalPer100}</button></li>)}
+        </ul>
+      )}
+      <label>{t.ingGrams}<input inputMode="decimal" value={form.grams} maxLength={6} onChange={(e) => setForm({ ...form, grams: e.target.value })} /></label>
       <div className="row">
         <button type="submit" className="btn">{t.save}</button>
         <button type="button" className="btn ghost" onClick={() => { setOpen(null); setProblem(""); }}>{t.cancel}</button>
@@ -57,6 +81,20 @@ export function IngredientsScreen({ go }: { go: (r: Route) => void }) {
         {r && r.usedIn.length === 0 && <button type="button" className="btn ghost danger" onClick={() => run(() => s.ingredients.remove(r.id), t.ingDeleteConfirm(r.name[lang]))}>{t.ingDelete}</button>}
       </div>
       {r && r.usedIn.length > 0 && <p className="small muted">{t.ingInUse}: {r.usedIn.map((x) => x[lang]).join(", ")}</p>}
+      {r && (
+        <div className="ing-merge">
+          <b>{t.ingMerge}</b>
+          <p className="small muted">{t.ingMergeHelp}</p>
+          <div className="row">
+            <select aria-label={t.ingMergeInto} value={mergeInto} onChange={(e) => setMergeInto(e.target.value)}>
+              <option value="">{t.ingMergeInto}…</option>
+              {all.filter((x) => x.id !== r.id).map((x) => <option key={x.id} value={x.id}>{x.name[lang]}</option>)}
+            </select>
+            <button type="button" className="btn" disabled={!mergeInto}
+              onClick={() => run(() => s.ingredients.merge(r.id, mergeInto), t.ingMergeConfirm(r.name[lang], s.catalog.itemName(mergeInto, lang)))}>{t.ingMergeBtn}</button>
+          </div>
+        </div>
+      )}
     </form>
   );
 

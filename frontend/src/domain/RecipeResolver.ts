@@ -127,7 +127,8 @@ export class RecipeResolver {
   }
 
   private pick(chosen: string | undefined, options: readonly string[]): string {
-    return chosen && options.includes(chosen) ? chosen : options[0];
+    const c = chosen && this.catalog.canon(chosen);
+    return c && options.includes(c) ? c : options[0];
   }
 
   private single(slot: string, kind: "protein" | "side", itemId: string, quantity: Quantity, swapped: boolean, amountChanged: boolean): ResolvedIngredient {
