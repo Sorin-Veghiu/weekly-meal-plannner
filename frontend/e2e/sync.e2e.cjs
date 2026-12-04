@@ -1,5 +1,5 @@
-// Two devices of one person and a stranger, against `wrangler dev` with ENVIRONMENT=development (see worker/.dev.vars.example):
-//   (cd worker && cp .dev.vars.example .dev.vars && npx wrangler d1 migrations apply DB --local && npx wrangler dev)
+// Two devices of one person and a stranger, against `wrangler dev` with ENVIRONMENT=development (see .dev.vars.example):
+//   (from the repo root: npm install && cp .dev.vars.example .dev.vars && npm run db:local && npm run dev)
 //   node e2e/sync.e2e.cjs http://localhost:8787
 const { chromium, devices } = require("playwright");
 const assert = require("node:assert/strict");

@@ -5,10 +5,8 @@
   "type": "module",
   "description": "Sync API for Weekly Meal Planner: Cloudflare Worker + D1, login via Cloudflare Access",
   "scripts": {
-    "dev": "wrangler dev",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit",
-    "deploy": "wrangler d1 migrations apply DB --remote && wrangler deploy"
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "hono": "4.13.23",

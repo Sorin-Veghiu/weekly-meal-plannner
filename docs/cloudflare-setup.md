@@ -28,19 +28,34 @@ The Worker's name in Cloudflare must be the same as the `name` in `worker/wrangl
 
 ## 1. Build settings (Worker → Settings → Builds)
 
+The repository is built to work with Cloudflare's **default** commands. Wrangler reads `wrangler.jsonc` in the
+repository root and builds the frontend itself, so nothing needs to be typed in:
+
 | Setting | Value |
 |---|---|
 | Root directory | `/` |
-| Build command | `npm --prefix frontend ci && npm --prefix frontend run build && npm --prefix worker ci` |
-| Deploy command | `npm --prefix worker run deploy` |
+| Build command | *(leave empty)* |
+| Deploy command | `npx wrangler deploy` |
+| Non-production branch deploy command | `npx wrangler versions upload` |
 
-The deploy command first applies the database migrations, then publishes. Re-running it is safe.
+If you changed any of these earlier, put them back. A custom build command or a root directory other than `/`
+is what makes builds fail ("Missing entry-point to Worker script").
+
+Preview builds (pull requests) upload a preview version that talks to the **same** database as the live one,
+so treat a preview address like the real app.
 
 ## 2. Create the database
 
-Create a D1 database named `weekly-meal-planner` (Storage & Databases → D1) and put its **Database ID** in
-`worker/wrangler.jsonc`. This is already done for the current account. The ID is not a secret. Do not create the
-tables by hand: the deploy command applies the migration.
+The D1 database `weekly-meal-planner` exists and its ID is in `wrangler.jsonc` (the ID is not a secret).
+The tables from `worker/migrations/0001_init.sql` are already created and recorded as applied.
+
+Later migrations are **not** applied by the default deploy command. When a new file appears in
+`worker/migrations/`, apply it before or right after merging, either by asking Claude (which can run it with the
+Cloudflare connector) or yourself from the repository root after `npm install` and `npx wrangler login`:
+
+```bash
+npx wrangler d1 migrations apply DB --remote
+```
 
 ## 3. Create the login (Cloudflare Access)
 
@@ -53,7 +68,7 @@ tables by hand: the deploy command applies the migration.
 6. Save, then open the application and copy its **Application Audience (AUD) Tag**.
 7. Your **team domain** is `<team name>.cloudflareaccess.com` (Zero Trust → Settings).
 
-Put both into `worker/wrangler.jsonc`:
+Put both into `wrangler.jsonc` (in the repository root):
 
 ```jsonc
 "vars": {
@@ -87,14 +102,14 @@ for a day. If the login does not behave inside the home-screen app, open the add
 ## Running it on your computer
 
 ```bash
-cd frontend && npm ci && npm run build
+npm install && cp .dev.vars.example .dev.vars && npm run db:local
 ```
 
 ```bash
-cd worker && npm ci && cp .dev.vars.example .dev.vars && npx wrangler d1 migrations apply DB --local && npx wrangler dev
+npm run dev
 ```
 
-Open http://localhost:8787. `.dev.vars` turns the login off for local work and lets you pretend to be someone
+Everything runs from the repository root. The first start builds the frontend for you. Open http://localhost:8787. `.dev.vars` turns the login off for local work and lets you pretend to be someone
 with an `X-Dev-User` header. **Never put `ENVIRONMENT=development` in `wrangler.jsonc` or the dashboard.**
 
 ## What protects what
