@@ -36,22 +36,5 @@
     "ACCESS_AUD": "REPLACE_WITH_ACCESS_APPLICATION_AUD_TAG"
   },
 
-  "observability": { "enabled": true },
-
-  // Previews (every non-production branch) do NOT inherit the settings above, so they get their own.
-  // They use a separate, empty database so a branch can never touch real data.
-  // Keep ACCESS_* in step with "vars" above once Access is set up.
-  "previews": {
-    "vars": {
-      "ACCESS_TEAM_DOMAIN": "REPLACE_WITH_TEAM_NAME.cloudflareaccess.com",
-      "ACCESS_AUD": "REPLACE_WITH_ACCESS_APPLICATION_AUD_TAG"
-    },
-    "d1_databases": [
-      {
-        "binding": "DB",
-        "database_name": "weekly-meal-planner-preview",
-        "database_id": "02d9e79c-98a4-412b-91fe-a63d6daa6818"
-      }
-    ]
-  }
+  "observability": { "enabled": true }
 }
