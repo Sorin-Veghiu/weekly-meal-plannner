@@ -227,3 +227,5 @@ textarea.paste, .imp-card textarea { width: 100%; font-size: 16px; padding: 12px
 .ing-edit input, .ing-edit select { min-height: 44px; padding: 8px 10px; border-radius: 10px; border: 2px solid var(--line); background: var(--bg); font-size: 16px; color: inherit; }
 .ing-merge { border-top: 1px solid var(--line); padding-top: 10px; display: grid; gap: 6px; }
 .ing-merge select { flex: 1 1 160px; }
+.replace { display: grid; gap: 6px; margin-top: 6px; }
+.replace select { min-height: 44px; padding: 8px 10px; border-radius: 10px; border: 2px solid var(--line); background: var(--bg); font-size: 16px; color: inherit; max-width: 100%; }

@@ -151,4 +151,41 @@ describe("managing ingredients", () => {
     s.ingredients.update(id, input({ ro: "mozzarella rasă", en: "chopped mozzarella", kcal100: 280, gramsPerPiece: 100 }));
     expect(s.catalog.item(id).gramsPer).toEqual({ pc: 100 });
   });
+
+  describe("using another existing ingredient inside one recipe", () => {
+    it("edits your own recipe for good, so the old ingredient is free to delete", async () => {
+      const s = await app();
+      const wrap = s.ingredients.add(input({ ro: "wrap", en: "wrap" }));
+      const draft = s.userRecipes.draft("Wraps\n\nIngredients\n4 wraps\n\nMethod\n1. Fill them.", "Wraps");
+      draft.ingredients[0] = { ...draft.ingredients[0], name: "wrap", itemId: wrap } as never;
+      const rid = s.userRecipes.add(draft);
+      expect(() => s.ingredients.remove(wrap)).toThrowError(IngredientError);
+      s.ingredients.useInRecipe(rid, "i1", "tortilla");
+      expect(s.recipes.resolve(rid).ingredients.map((i) => i.itemId)).toContain("tortilla");
+      expect(s.ingredients.list().find((i) => i.id === wrap)!.usedIn).toHaveLength(0);
+      s.ingredients.remove(wrap);
+      expect(s.catalog.itemIds).not.toContain(wrap);
+      s.variants.reset(rid);
+      expect(s.recipes.resolve(rid).ingredients.map((i) => i.itemId)).toContain("tortilla");
+    });
+
+    it("on a built-in recipe it is part of your version: the original comes back with a reset", async () => {
+      const s = await app();
+      const slot = s.recipes.resolve("r1").ingredients.find((i) => i.itemId === "sweet_paprika")!.slot;
+      const used = () => s.ingredients.list().find((i) => i.id === "sweet_paprika")!.usedIn.length;
+      const before = used();
+      s.ingredients.useInRecipe("r1", slot, "cumin");
+      expect(s.recipes.resolve("r1").ingredients.find((i) => i.slot === slot)!.itemId).toBe("cumin");
+      expect(used()).toBe(before - 1);
+      s.variants.reset("r1");
+      expect(s.recipes.resolve("r1").ingredients.find((i) => i.slot === slot)!.itemId).toBe("sweet_paprika");
+      expect(used()).toBe(before);
+    });
+
+    it("rejects an unknown ingredient or recipe", async () => {
+      const s = await app();
+      expect(() => s.ingredients.useInRecipe("r1", "paprika", "nope")).toThrowError(IngredientError);
+      expect(() => s.ingredients.useInRecipe("nope", "paprika", "cumin")).toThrowError(IngredientError);
+    });
+  });
 });

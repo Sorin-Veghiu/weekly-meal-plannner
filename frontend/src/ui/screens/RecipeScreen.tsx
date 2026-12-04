@@ -7,6 +7,7 @@ import type { RenderedStep } from "../../domain/Step";
 import { useLang, useServices } from "../AppContext";
 import { GlossaryText, KcalBadge, Modal, Segmented, StepDetails, Stepper, Toast } from "../components/common";
 import { OfflineError, SignedOutError } from "../../application/ports";
+import { IngredientError } from "../../application/services";
 import { useToast, type Route } from "../hooks";
 
 export function RecipeScreen({ id, slot, go }: { id: string; slot?: number; go: (r: Route) => void }) {
@@ -172,6 +173,9 @@ function IngredientRow({ ing, editing, recipeId, factor }: { ing: ResolvedIngred
                   }} /> {ing.quantity.unitLabel(lang)}
               </label>
             )}
+            {ing.kind === "ingredient" && !ing.custom && !ing.omitted && ing.itemId && ing.slot !== "panOil" && (
+              <ReplaceItem recipeId={recipeId} slot={ing.slot} current={ing.itemId} />
+            )}
             {ing.custom
               ? <button type="button" className="link danger" onClick={() => update((v) => v.withoutCustom(ing.slot))}>{t.remove}</button>
               : ing.kind === "ingredient" && ing.slot !== "panOil" && (removed
@@ -181,6 +185,35 @@ function IngredientRow({ ing, editing, recipeId, factor }: { ing: ResolvedIngred
         )}
       </span>
     </li>
+  );
+}
+
+/** Use another ingredient you already have in this recipe, or merge the two everywhere. */
+function ReplaceItem({ recipeId, slot, current }: { recipeId: string; slot: string; current: string }) {
+  const s = useServices();
+  const { lang, t } = useLang();
+  const [target, setTarget] = useState("");
+  const options = s.catalog.itemIds.filter((id) => id !== current)
+    .map((id) => ({ id, name: s.catalog.itemName(id, lang) })).sort((a, b) => a.name.localeCompare(b.name, lang));
+  const attempt = (fn: () => void) => {
+    try { fn(); setTarget(""); } catch (e) { alert(e instanceof IngredientError ? t.ingredientErrors[e.code] : t.spaceFailed); }
+  };
+  return (
+    <span className="replace">
+      <select aria-label={t.replaceWith} value={target} onChange={(e) => setTarget(e.target.value)}>
+        <option value="">{t.replaceWith}…</option>
+        {options.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+      </select>
+      {target && (
+        <span className="row">
+          <button type="button" className="btn" onClick={() => attempt(() => s.ingredients.useInRecipe(recipeId, slot, target))}>{t.replaceHere}</button>
+          <button type="button" className="btn ghost" onClick={() => {
+            const from = s.catalog.itemName(current, lang), to = s.catalog.itemName(target, lang);
+            if (confirm(t.ingMergeConfirm(from, to))) attempt(() => s.ingredients.merge(current, target));
+          }}>{t.replaceEverywhere}</button>
+        </span>
+      )}
+    </span>
   );
 }
 

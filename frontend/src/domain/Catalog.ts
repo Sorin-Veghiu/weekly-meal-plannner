@@ -125,9 +125,10 @@ export class Catalog {
   }
 
   /** The recipes that use this ingredient anywhere: as an ingredient, an alternative, a protein or a side. */
-  usage(id: string): Recipe[] {
+  usage(id: string, swapOf?: (recipeId: string, slot: string) => string | undefined): Recipe[] {
     return this.recipes.filter((r) =>
-      r.slots.some((sl) => sl.options.some((o) => o.itemId === id)) ||
+      // a slot you replaced in your version of the recipe uses the replacement, not what the recipe lists
+      r.slots.some((sl) => { const sw = swapOf?.(r.id, sl.slot); return sw ? this.canon(sw) === id : sl.options.some((o) => o.itemId === id); }) ||
       (r.protein?.options.includes(id) ?? false) || (r.side?.options.includes(id) ?? false));
   }
 

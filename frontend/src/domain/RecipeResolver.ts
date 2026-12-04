@@ -86,14 +86,15 @@ export class RecipeResolver {
       const override = variant.amount(slot.slot);
       const qty = option.quantity.isToTaste ? option.quantity
         : (override !== undefined ? option.quantity.withAmount(override) : option.quantity).scale(factor);
-      const itemId = removed ? null : option.itemId;
+      const swapped = variant.swap(slot.slot);
+      const itemId = removed ? null : swapped ? this.catalog.canon(swapped) : option.itemId;
       out.push({
         slot: slot.slot,
         itemId,
         quantity: qty,
         optionIndex: index,
         options: slot.options,
-        changed: index !== 0 || removed || override !== undefined,
+        changed: index !== 0 || removed || override !== undefined || !!swapped,
         omitted: itemId === null,
         custom: false,
         kind: "ingredient",

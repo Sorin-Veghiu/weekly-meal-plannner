@@ -15,7 +15,7 @@ import type { ChangeNotifier } from "./ChangeNotifier";
 import { Week } from "../domain/Week";
 import type { KcalEstimator } from "../domain/KcalEstimator";
 import type { Unit } from "../domain/Quantity";
-import type { Clock, NutritionGateway, NutritionHit, SpaceGateway, SpaceInfo, ItemStore, PlanReader, PlanStore, PreferencesStore, UserRecipeStore, VariantReader, VariantRepository } from "./ports";
+import type { Clock, NutritionGateway, NutritionHit, SpaceGateway, SpaceInfo, ItemStore, VariantSource, PlanReader, PlanStore, PreferencesStore, UserRecipeStore, VariantReader, VariantRepository } from "./ports";
 import type { RecipeDraft, UserRecipeBuilder } from "../domain/UserRecipeBuilder";
 
 /** Read side for recipes: browsing, searching, opening one with your edits applied. */
@@ -282,8 +282,35 @@ export class IngredientService {
     private readonly catalog: Catalog,
     private readonly store: ItemStore,
     private readonly notifier: ChangeNotifier,
+    private readonly variants: VariantRepository & VariantSource,
+    private readonly userRecipes: UserRecipeStore,
     private readonly newId: () => string = () => `u-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
   ) {}
+
+  /** The recipes that use an ingredient, counting your own replacements (a slot you swapped no longer uses the old one). */
+  private usage(id: string) {
+    const swaps = new Map(this.variants.all().map((v) => [v.recipeId, v] as const));
+    return this.catalog.usage(id, (recipeId, slot) => swaps.get(recipeId)?.swap(slot));
+  }
+
+  /**
+   * Use another existing ingredient in one slot of one recipe. Your own recipes are edited for good;
+   * for a built-in recipe it is part of your version (the original stays one tap away).
+   */
+  useInRecipe(recipeId: string, slot: string, itemId: string): void {
+    if (!this.catalog.hasItem(itemId) || !this.catalog.hasRecipe(recipeId)) throw new IngredientError("unknown");
+    const target = this.catalog.canon(itemId);
+    const doc = this.userRecipes.all().find((d) => d.recipe.id === recipeId);
+    if (doc && !doc.deleted) {
+      if (!doc.recipe.ingredients.some((i) => i.slot === slot)) throw new IngredientError("unknown");
+      const ingredients = doc.recipe.ingredients.map((i) => (i.slot === slot ? { ...i, item: target, omit: false } : i));
+      this.userRecipes.save({ ...doc, recipe: { ...doc.recipe, ingredients } });
+      this.variants.save(this.variants.get(recipeId).withSwap(slot, null));
+    } else {
+      this.variants.save(this.variants.get(recipeId).withRemoved(slot, false).withSwap(slot, target));
+    }
+    this.notifier.notify();
+  }
 
   list(): IngredientRow[] {
     const docs = this.store.all();
@@ -293,7 +320,7 @@ export class IngredientService {
       return {
         id, name: i.name, aisle: i.aisle, shelf: i.shelf, kcal100: i.kcal100, gramsPerPiece: i.gramsPer?.pc,
         builtIn: this.catalog.isBuiltIn(id), edited: !!patch && Object.keys(patch).length > 0,
-        usedIn: this.catalog.usage(id).map((r) => r.title)
+        usedIn: this.usage(id).map((r) => r.title)
       };
     });
   }
@@ -362,7 +389,7 @@ export class IngredientService {
   /** Only an ingredient no recipe uses can go. */
   remove(id: string): void {
     if (!this.catalog.hasItem(id)) throw new IngredientError("unknown");
-    if (this.catalog.usage(id).length > 0) throw new IngredientError("in_use");
+    if (this.usage(id).length > 0) throw new IngredientError("in_use");
     this.store.save(id, { ...this.store.all().get(id), deleted: true });
     this.notifier.notify();
   }
