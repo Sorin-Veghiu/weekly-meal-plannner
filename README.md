@@ -32,7 +32,7 @@ frontend/           TypeScript + React PWA, offline-first (IndexedDB)
   src/infrastructure/ IndexedDB / memory stores, HTTP sync gateway, seed loader
   src/ui/             thin React screens
   src/composition.ts  the only place concrete classes are wired together
-worker/             Cloudflare Worker (TypeScript, Hono) + D1 database
+worker/             Cloudflare Worker (TypeScript, Hono) + D1 database; wrangler.jsonc is in the repo root
   src/http → src/services → src/repositories (ports) → D1
   src/auth/           Cloudflare Access token verification
   migrations/         database schema
@@ -62,14 +62,14 @@ Open http://localhost:5173.
 ### The app with the API and database, locally
 
 ```bash
-cd frontend && npm ci && npm run build
+npm install && cp .dev.vars.example .dev.vars && npm run db:local
 ```
 
 ```bash
-cd worker && npm ci && cp .dev.vars.example .dev.vars && npx wrangler d1 migrations apply DB --local && npx wrangler dev
+npm run dev
 ```
 
-Open http://localhost:8787. `.dev.vars` switches the login off for local work only.
+Open http://localhost:8787. `.dev.vars` switches the login off for local work only. Run these from the repository root.
 
 ### Put it online
 

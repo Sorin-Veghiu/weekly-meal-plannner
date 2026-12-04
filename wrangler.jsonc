@@ -1,13 +1,20 @@
 {
-  "$schema": "node_modules/wrangler/config-schema.json",
+  "$schema": "worker/node_modules/wrangler/config-schema.json",
   // Must match the Worker's name in Cloudflare (Workers & Pages), or the build is rejected.
   "name": "weekly-meal-plannner",
-  "main": "src/index.ts",
+  "main": "worker/src/index.ts",
   "compatibility_date": "2026-06-01",
+
+  // Wrangler runs this itself before every deploy and preview upload, so Cloudflare's default commands
+  // (`npx wrangler deploy` / `npx wrangler versions upload`) are all that is needed in the dashboard.
+  // Always run wrangler from the repository root (the paths here are relative to it).
+  "build": {
+    "command": "npm --prefix worker ci && npm --prefix frontend ci && npm --prefix frontend run build"
+  },
 
   // The built app (frontend/dist) is served as static files; only /api/* runs the Worker.
   "assets": {
-    "directory": "../frontend/dist",
+    "directory": "frontend/dist",
     "not_found_handling": "single-page-application",
     "run_worker_first": ["/api/*"]
   },
@@ -18,7 +25,7 @@
       "binding": "DB",
       "database_name": "weekly-meal-planner",
       "database_id": "d07227e8-afee-4548-8891-0500a75e8d70",
-      "migrations_dir": "migrations"
+      "migrations_dir": "worker/migrations"
     }
   ],
 

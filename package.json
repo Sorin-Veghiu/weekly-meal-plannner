@@ -1,0 +1,13 @@
+{
+  "name": "weekly-meal-planner",
+  "private": true,
+  "description": "Deployment entry point: Cloudflare runs wrangler from the repository root. The app is in frontend/, the API in worker/.",
+  "scripts": {
+    "dev": "wrangler dev",
+    "db:local": "wrangler d1 migrations apply DB --local",
+    "deploy": "wrangler d1 migrations apply DB --remote && wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "4.171.0"
+  }
+}
