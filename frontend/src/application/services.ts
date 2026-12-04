@@ -5,13 +5,15 @@ import { MealPlan } from "../domain/MealPlan";
 import type { Preferences } from "../domain/Preferences";
 import type { RecipeFilter, RecipeMatch, RecipeQuery } from "../domain/RecipeQuery";
 import type { RecipeResolver, ResolvedRecipe } from "../domain/RecipeResolver";
-import type { RecipeVariant } from "../domain/RecipeVariant";
+import { RecipeVariant } from "../domain/RecipeVariant";
 import type { ShoppingLine, ShoppingListBuilder } from "../domain/ShoppingListBuilder";
 import type { RenderedStep } from "../domain/Step";
 import type { StepRenderer } from "../domain/StepRenderer";
 import type { ChangeNotifier } from "./ChangeNotifier";
 import { Week } from "../domain/Week";
-import type { Clock, PlanReader, PlanStore, PreferencesStore, UserRecipeStore, VariantReader, VariantRepository } from "./ports";
+import type { KcalEstimator } from "../domain/KcalEstimator";
+import type { Unit } from "../domain/Quantity";
+import type { Clock, NutritionGateway, NutritionHit, PlanReader, PlanStore, PreferencesStore, UserRecipeStore, VariantReader, VariantRepository } from "./ports";
 import type { RecipeDraft, UserRecipeBuilder } from "../domain/UserRecipeBuilder";
 
 /** Read side for recipes: browsing, searching, opening one with your edits applied. */
@@ -23,7 +25,8 @@ export class RecipeService {
     private readonly resolver: RecipeResolver,
     private readonly renderer: StepRenderer,
     private readonly advisor: DietaryAdvisor,
-    private readonly query: RecipeQuery
+    private readonly query: RecipeQuery,
+    private readonly kcalEstimator: KcalEstimator
   ) {}
 
   resolve(recipeId: string, servings?: number): ResolvedRecipe {
@@ -49,6 +52,32 @@ export class RecipeService {
   hasIrritant(r: ResolvedRecipe): boolean {
     return this.advisor.hasIrritant(r);
   }
+
+  /**
+   * Calories per serving for this version of the recipe. A built-in recipe starts from its cookbook figure and
+   * moves by what your changes add or remove; your own recipes are summed from their ingredients.
+   * `partial` means some ingredient has no calories yet, so the real number is higher or lower than shown.
+   */
+  kcal(r: ResolvedRecipe): KcalInfo {
+    const now = this.kcalEstimator.estimate(r);
+    const book = r.recipe.kcalPerServing;
+    let value: number | null;
+    let unknown = now.unknown;
+    if (book > 0) {
+      const original = this.kcalEstimator.estimate(this.resolver.resolve(r.recipe, RecipeVariant.empty(r.recipe.id), r.servings));
+      value = Math.max(0, book + now.perServing - original.perServing);
+      unknown = now.unknown.filter((u) => !original.unknown.some((o) => o.slot === u.slot && o.missing === u.missing));
+    } else {
+      value = now.counted > 0 ? now.perServing : null;
+    }
+    return { perServing: value === null ? null : Math.round(value / 5) * 5, partial: unknown.length > 0, unknown };
+  }
+}
+
+export interface KcalInfo {
+  perServing: number | null;
+  partial: boolean;
+  unknown: readonly { slot: string; missing: "kcal" | "weight" }[];
 }
 
 /** Write side for a recipe's personal version. */
@@ -191,10 +220,31 @@ export class UserRecipeService {
     return id;
   }
 
+  /** Calories (per 100 g) and the weight of one `unit` for an ingredient of your own recipe. */
+  setNutrition(recipeId: string, itemId: string, patch: { kcal100?: number; gramsPerUnit?: { unit: Unit | null; grams: number } }): void {
+    const doc = this.store.all().find((d) => d.recipe.id === recipeId);
+    const item = doc?.items[itemId];
+    if (!doc || !item) return;
+    const next = { ...item };
+    if (patch.kcal100 !== undefined) next.kcal100 = patch.kcal100;
+    if (patch.gramsPerUnit) next.gramsPer = { ...item.gramsPer, [patch.gramsPerUnit.unit ?? "pc"]: patch.gramsPerUnit.grams };
+    this.store.save({ ...doc, items: { ...doc.items, [itemId]: next } });
+    this.notifier.notify();
+  }
+
   remove(id: string): void {
     const doc = this.store.all().find((d) => d.recipe.id === id);
     if (!doc) return;
     this.store.save({ ...doc, deleted: true });
     this.notifier.notify();
+  }
+}
+
+/** Looks up calories for a food name. Never throws for a normal "nothing found". */
+export class NutritionService {
+  constructor(private readonly gateway: NutritionGateway) {}
+  async search(query: string): Promise<NutritionHit[]> {
+    const q = query.trim();
+    return q.length < 2 ? [] : this.gateway.search(q.slice(0, 60));
   }
 }

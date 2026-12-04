@@ -1,11 +1,12 @@
 import { dayOf, mealOf, slotOf } from "../../domain/MealPlan";
 import { useState } from "react";
 import { Quantity, type Unit } from "../../domain/Quantity";
-import { MAX_SERVINGS, MIN_SERVINGS, type ResolvedIngredient } from "../../domain/RecipeResolver";
+import { MAX_SERVINGS, MIN_SERVINGS, type ResolvedIngredient, type ResolvedRecipe } from "../../domain/RecipeResolver";
 import { NO_SIDE } from "../../domain/Recipe";
 import type { RenderedStep } from "../../domain/Step";
 import { useLang, useServices } from "../AppContext";
-import { GlossaryText, Modal, Segmented, StepDetails, Stepper, Toast } from "../components/common";
+import { GlossaryText, KcalBadge, Modal, Segmented, StepDetails, Stepper, Toast } from "../components/common";
+import { OfflineError, SignedOutError } from "../../application/ports";
 import { useToast, type Route } from "../hooks";
 
 export function RecipeScreen({ id, slot, go }: { id: string; slot?: number; go: (r: Route) => void }) {
@@ -40,7 +41,7 @@ export function RecipeScreen({ id, slot, go }: { id: string; slot?: number; go: 
 
       <p className="small muted">{recipe.source === "I" ? t.sourceI : recipe.source === "T" ? t.sourceT : t.sourceX}{slot !== undefined ? ` · ${t.days[dayOf(slot)]}, ${t.meals[mealOf(slot)].toLowerCase()}` : ""}</p>
       <h2>{recipe.title[lang]}</h2>
-      <div className="meta"><span>⏱ {r.minutes} {t.min}</span>{r.kcalPerServing > 0 && <span>≈ {r.kcalPerServing} {t.kcal}</span>}</div>
+      <div className="meta"><span>⏱ {r.minutes} {t.min}</span><KcalBadge r={r} /></div>
 
       <div className="controls">
         <div><h4>{t.servings}</h4><Stepper value={r.servings} min={MIN_SERVINGS} max={MAX_SERVINGS} label={t.servings} onChange={setServings} /></div>
@@ -93,6 +94,8 @@ export function RecipeScreen({ id, slot, go }: { id: string; slot?: number; go: 
       {!r.variant.isPristine && (
         <button type="button" className="btn ghost danger" onClick={() => { if (confirm(t.resetConfirm)) s.variants.reset(id); }}>↺ {t.resetRecipe}</button>
       )}
+
+      <CaloriesPanel r={r} recipeId={id} />
 
       <h4>{t.steps}</h4>
       <ol className="steps">
@@ -239,5 +242,87 @@ function StepItem({ step, index, recipeId }: { step: RenderedStep; index: number
         )}
       </div>
     </li>
+  );
+}
+
+/** Shows the calorie total and, for ingredients with a missing number, lets you type it or look it up. */
+function CaloriesPanel({ r, recipeId }: { r: ResolvedRecipe; recipeId: string }) {
+  const s = useServices();
+  const { t } = useLang();
+  const k = s.recipes.kcal(r);
+  // only ingredients the user owns can be filled in; built-in ones already carry their numbers
+  const rows = k.unknown.flatMap((u) => {
+    const ing = r.ingredients.find((i) => i.slot === u.slot);
+    return ing && (ing.custom || ing.itemId?.startsWith("u-")) ? [{ ing, missing: u.missing }] : [];
+  });
+  if (!rows.length) return null;
+  return (
+    <details className="kcal-panel" open>
+      <summary>🔥 {t.kcalTitle}: {k.perServing === null ? t.kcalNone : <KcalBadge r={r} />}</summary>
+      <p className="small muted">{t.kcalIntro}</p>
+      {rows.map(({ ing, missing }) => <NutritionRow key={`${ing.slot}-${missing}`} ing={ing} missing={missing} recipeId={recipeId} />)}
+    </details>
+  );
+}
+
+function NutritionRow({ ing, missing, recipeId }: { ing: ResolvedIngredient; missing: "kcal" | "weight"; recipeId: string }) {
+  const s = useServices();
+  const { lang, t } = useLang();
+  const name = ing.customName ?? (ing.itemId ? s.catalog.itemName(ing.itemId, lang) : "");
+  const [value, setValue] = useState("");
+  const [hits, setHits] = useState<{ name: string; kcal100: number }[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState("");
+
+  const apply = (patch: { kcal100?: number; totalGrams?: number }) => {
+    const per = patch.totalGrams !== undefined && ing.quantity.amount ? patch.totalGrams / ing.quantity.amount : undefined;
+    if (ing.custom) {
+      s.variants.update(recipeId, (v) => {
+        const c = v.custom.find((x) => x.id === ing.slot);
+        return c ? v.withCustom({ ...c, ...(patch.kcal100 !== undefined ? { kcal100: patch.kcal100 } : {}), ...(per !== undefined ? { gramsPerUnit: per } : {}) }) : v;
+      });
+    } else if (ing.itemId) {
+      s.userRecipes.setNutrition(recipeId, ing.itemId, {
+        ...(patch.kcal100 !== undefined ? { kcal100: patch.kcal100 } : {}),
+        ...(per !== undefined ? { gramsPerUnit: { unit: ing.quantity.unit, grams: per } } : {})
+      });
+    }
+  };
+
+  const save = () => {
+    const n = Number(value.replace(",", "."));
+    if (!Number.isFinite(n) || n < 0) return;
+    if (missing === "kcal") apply({ kcal100: Math.min(900, n) });
+    else if (n > 0) apply({ totalGrams: n });
+  };
+
+  const lookup = async () => {
+    setBusy(true); setProblem(""); setHits(null);
+    try {
+      const found = await s.nutrition.search(name);
+      setHits(found);
+      if (!found.length) setProblem(t.lookupNone);
+    } catch (e) {
+      setProblem(e instanceof OfflineError ? t.lookupOffline : e instanceof SignedOutError ? t.lookupSignedOut : t.lookupFailed);
+    } finally { setBusy(false); }
+  };
+
+  return (
+    <div className="nrow">
+      <b>{name}</b> <span className="small muted">{ing.quantity.format(lang)}</span>
+      <form className="row" onSubmit={(e) => { e.preventDefault(); save(); }}>
+        <input inputMode="decimal" aria-label={missing === "kcal" ? t.kcalPer100 : `${t.weighs} (${t.weighsHint})`}
+          placeholder={missing === "kcal" ? t.kcalPer100 : `${t.weighs} (g)`} value={value} onChange={(e) => setValue(e.target.value)} />
+        <button type="submit" className="btn" disabled={!value.trim()}>{t.setKcal}</button>
+        {missing === "kcal" && <button type="button" className="btn ghost" disabled={busy} onClick={lookup}>{busy ? t.looking : `🔎 ${t.lookup}`}</button>}
+      </form>
+      {missing === "weight" && <p className="small muted">{t.weighsHint}</p>}
+      {problem && <p className="small warn" role="status">{problem}</p>}
+      {hits && hits.length > 0 && (
+        <ul className="hits">
+          {hits.map((h) => <li key={h.name}><button type="button" className="btn ghost" onClick={() => apply({ kcal100: h.kcal100 })}>{h.name} — {h.kcal100} {t.kcalPer100}</button></li>)}
+        </ul>
+      )}
+    </div>
   );
 }

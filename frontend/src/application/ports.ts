@@ -66,5 +66,9 @@ export interface DocumentSet {
   onWrite(listener: (doc: StoredDocument) => void): () => void;
 }
 
+/** Looks a food up in an online nutrition database (through our own server). */
+export interface NutritionHit { name: string; kcal100: number; }
+export interface NutritionGateway { search(query: string): Promise<NutritionHit[]>; }
+
 export interface Clock { now(): number; }
 export const systemClock: Clock = { now: () => Date.now() };

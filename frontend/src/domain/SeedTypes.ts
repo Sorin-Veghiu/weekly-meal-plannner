@@ -19,6 +19,10 @@ export interface ItemSeed {
   prep?: Localized;
   protein?: { method: string; minutes: number; category: ProteinCategory };
   side?: { method: string; amount: number; unit: Unit; minutes: number };
+  /** kcal per 100 g (raw or dry, as bought). Absent = unknown, and the recipe's calories are then shown as incomplete. */
+  kcal100?: number;
+  /** grams in one measure of a unit: { pc: 55 } for an egg, { tsp: 2 } for cumin, { ml: 0.92 } for oil */
+  gramsPer?: Partial<Record<Unit, number>>;
 }
 
 export interface OptionSeed {

@@ -18,6 +18,9 @@ export interface ResolvedIngredient {
   readonly itemId: string | null;
   /** set only for user-added ingredients (free text) */
   readonly customName?: string;
+  /** nutrition the user gave for a free-text ingredient */
+  readonly customKcal100?: number;
+  readonly customGramsPerUnit?: number;
   readonly quantity: Quantity;
   readonly optionIndex: number;
   readonly options: readonly IngredientOption[];
@@ -106,7 +109,7 @@ export class RecipeResolver {
 
     for (const c of variant.custom) {
       const q = c.amount === null ? Quantity.toTaste() : Quantity.of(c.amount, c.unit).scale(factor);
-      out.push({ slot: c.id, itemId: null, customName: c.name, quantity: q, optionIndex: 0, options: [],
+      out.push({ slot: c.id, itemId: null, customName: c.name, customKcal100: c.kcal100, customGramsPerUnit: c.gramsPerUnit, quantity: q, optionIndex: 0, options: [],
         changed: true, omitted: false, custom: true, kind: "custom" });
     }
 

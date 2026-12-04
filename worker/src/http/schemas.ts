@@ -13,3 +13,6 @@ const documentSchema = z.object({
 export const syncRequestSchema = z.object({
   documents: z.array(documentSchema).max(LIMITS.maxDocsPerRequest)
 }) satisfies z.ZodType<SyncRequest>;
+
+/** What a person types into the "look up calories" box: a food name. */
+export const nutritionQuerySchema = z.string().trim().min(2).max(60);

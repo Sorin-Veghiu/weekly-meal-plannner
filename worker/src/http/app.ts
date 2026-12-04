@@ -1,16 +1,17 @@
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { secureHeaders } from "hono/secure-headers";
-import { LIMITS, type MeResponse, type SyncResponse, type WireDocument } from "../../../shared/contract";
-import type { Authenticator, StoredDocument, User } from "../ports";
+import { LIMITS, type MeResponse, type NutritionSearchResponse, type SyncResponse, type WireDocument } from "../../../shared/contract";
+import type { Authenticator, NutritionLookup, StoredDocument, User } from "../ports";
 import { ServiceError } from "../ports";
 import type { SyncService } from "../services/SyncService";
-import { syncRequestSchema } from "./schemas";
+import { nutritionQuerySchema, syncRequestSchema } from "./schemas";
 
 export interface AppDeps {
   /** a function, so configuration errors surface as a clean 503 per request instead of crashing at startup */
   authenticator: () => Authenticator;
   sync: SyncService;
+  nutrition: NutritionLookup;
   clock: { now(): number };
 }
 
@@ -66,6 +67,12 @@ export function createApp(deps: AppDeps) {
     const incoming: StoredDocument[] = parsed.data.documents.map((d) => ({ kind: d.kind, key: d.key, data: d.data, updatedAt: d.updated_at }));
     const { accepted, documents } = await deps.sync.sync(c.get("user"), incoming);
     return c.json({ documents: documents.map(toWire), accepted, server_time: deps.clock.now() } satisfies SyncResponse);
+  });
+
+  app.get("/api/nutrition/search", async (c) => {
+    const parsed = nutritionQuerySchema.safeParse(c.req.query("q") ?? "");
+    if (!parsed.success) throw new ServiceError(400, "invalid_query");
+    return c.json({ results: await deps.nutrition.search(parsed.data) } satisfies NutritionSearchResponse);
   });
 
   app.notFound((c) => c.json({ error: "not_found" }, 404));

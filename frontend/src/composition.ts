@@ -3,13 +3,14 @@
  * Everything else depends on interfaces (ports) and receives collaborators via constructors.
  */
 import { ChangeNotifier } from "./application/ChangeNotifier";
-import { type Clock, type PersistentDocumentStore, type SyncGateway, systemClock } from "./application/ports";
-import { PlanService, PreferencesService, RecipeService, ShoppingService, UserRecipeService, VariantService } from "./application/services";
+import { type Clock, type NutritionGateway, type PersistentDocumentStore, type SyncGateway, systemClock } from "./application/ports";
+import { NutritionService, PlanService, PreferencesService, RecipeService, ShoppingService, UserRecipeService, VariantService } from "./application/services";
 import { BackupService, SyncService } from "./application/SyncService";
 import { Catalog } from "./domain/Catalog";
 import { CookingMethodRegistry } from "./domain/cooking/CookingMethodRegistry";
 import { DietaryAdvisor } from "./domain/DietaryAdvisor";
 import { GlossaryLinker } from "./domain/GlossaryLinker";
+import { KcalEstimator } from "./domain/KcalEstimator";
 import { RecipeTextParser } from "./domain/RecipeTextParser";
 import { UserRecipeBuilder } from "./domain/UserRecipeBuilder";
 import { RecipeQuery } from "./domain/RecipeQuery";
@@ -18,6 +19,7 @@ import { ShelfNameResolver } from "./domain/ShelfNameResolver";
 import { ShoppingListBuilder } from "./domain/ShoppingListBuilder";
 import { StepRenderer } from "./domain/StepRenderer";
 import type { SeedBundle } from "./domain/SeedTypes";
+import { HttpNutritionGateway } from "./infrastructure/http/HttpNutritionGateway";
 import { HttpSyncGateway } from "./infrastructure/http/HttpSyncGateway";
 import { DocumentCache } from "./infrastructure/storage/DocumentCache";
 import { DocumentPlanStore, DocumentPreferencesStore, DocumentSyncSettingsStore, DocumentUserRecipeStore, DocumentVariantRepository } from "./infrastructure/storage/DocumentRepositories";
@@ -34,12 +36,14 @@ export interface AppServices {
   backup: BackupService;
   glossary: GlossaryLinker;
   userRecipes: UserRecipeService;
+  nutrition: NutritionService;
 }
 
 export interface CompositionOptions {
   seed: SeedBundle;
   store: PersistentDocumentStore;
   gateway?: SyncGateway;
+  nutritionGateway?: NutritionGateway;
   clock?: Clock;
   methods?: CookingMethodRegistry;
 }
@@ -58,7 +62,7 @@ export async function compose(o: CompositionOptions): Promise<AppServices> {
   const plan = new PlanService(planStore, notifier, clock);
   const resolver = new RecipeResolver(catalog);
   const renderer = new StepRenderer(catalog, o.methods ?? CookingMethodRegistry.withDefaults());
-  const recipes = new RecipeService(catalog, variantRepo, prefsStore, resolver, renderer, new DietaryAdvisor(catalog), new RecipeQuery(catalog));
+  const recipes = new RecipeService(catalog, variantRepo, prefsStore, resolver, renderer, new DietaryAdvisor(catalog), new RecipeQuery(catalog), new KcalEstimator(catalog));
 
   return {
     catalog,
@@ -71,6 +75,7 @@ export async function compose(o: CompositionOptions): Promise<AppServices> {
     sync: new SyncService(cache, o.gateway ?? new HttpSyncGateway(), new DocumentSyncSettingsStore(cache), notifier, clock),
     backup: new BackupService(cache, notifier, clock),
     glossary: new GlossaryLinker(catalog.glossary),
-    userRecipes: new UserRecipeService(userRecipeStore, new UserRecipeBuilder(catalog, new RecipeTextParser()), notifier)
+    userRecipes: new UserRecipeService(userRecipeStore, new UserRecipeBuilder(catalog, new RecipeTextParser()), notifier),
+    nutrition: new NutritionService(o.nutritionGateway ?? new HttpNutritionGateway())
   };
 }

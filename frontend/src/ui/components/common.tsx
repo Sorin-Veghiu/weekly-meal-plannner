@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import type { Localized } from "../../domain/Localized";
+import type { ResolvedRecipe } from "../../domain/RecipeResolver";
 import { HEAT_SETTINGS, type RenderedStep } from "../../domain/Step";
 import { useLang, useServices } from "../AppContext";
 import { beep, formatMs, useCountdown } from "../hooks";
@@ -132,4 +133,13 @@ export function WeekBar() {
       {!s.plan.isThisWeek() && <button type="button" className="btn" onClick={() => s.plan.goToThisWeek()}>{t.thisWeekBtn}</button>}
     </div>
   );
+}
+
+/** "≈ 420 kcal/serving", or "≥ 420" while some ingredient has no calories yet. Nothing when no calories are known at all. */
+export function KcalBadge({ r }: { r: ResolvedRecipe }) {
+  const s = useServices();
+  const { t } = useLang();
+  const k = s.recipes.kcal(r);
+  if (k.perServing === null) return null;
+  return <span title={k.partial ? t.kcalPartial : undefined}>{k.partial ? "≥" : "≈"} {k.perServing} {t.kcal}</span>;
 }

@@ -5,6 +5,10 @@ export interface CustomIngredient {
   readonly name: string;
   readonly amount: number | null;
   readonly unit: Unit | null;
+  /** kcal per 100 g, typed in or looked up */
+  readonly kcal100?: number;
+  /** grams in one of `unit` (or in one piece when there is no unit) */
+  readonly gramsPerUnit?: number;
 }
 
 export interface RecipeVariantData {
