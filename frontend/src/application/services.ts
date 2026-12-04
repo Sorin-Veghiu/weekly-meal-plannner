@@ -254,7 +254,7 @@ export class UserRecipeService {
   }
 }
 
-export type IngredientErrorCode = "empty_name" | "duplicate_name" | "in_use" | "unknown";
+export type IngredientErrorCode = "empty_name" | "duplicate_name" | "in_use" | "unknown" | "cannot_merge";
 export class IngredientError extends Error {
   constructor(readonly code: IngredientErrorCode) { super(code); }
 }
@@ -265,6 +265,8 @@ export interface IngredientRow {
   aisle: Aisle;
   shelf: string;
   kcal100?: number;
+  /** grams in one piece, when known */
+  gramsPerPiece?: number;
   builtIn: boolean;
   /** changed from how it was built */
   edited: boolean;
@@ -272,7 +274,7 @@ export interface IngredientRow {
   usedIn: Localized[];
 }
 
-export interface IngredientInput { ro: string; en: string; aisle: Aisle; shelf: string; kcal100?: number }
+export interface IngredientInput { ro: string; en: string; aisle: Aisle; shelf: string; kcal100?: number; gramsPerPiece?: number }
 
 /** The list of ingredients: rename them (every recipe follows), add new ones, delete the ones no recipe uses. */
 export class IngredientService {
@@ -289,7 +291,7 @@ export class IngredientService {
       const i = this.catalog.item(id);
       const patch = docs.get(id)?.patch;
       return {
-        id, name: i.name, aisle: i.aisle, shelf: i.shelf, kcal100: i.kcal100,
+        id, name: i.name, aisle: i.aisle, shelf: i.shelf, kcal100: i.kcal100, gramsPerPiece: i.gramsPer?.pc,
         builtIn: this.catalog.isBuiltIn(id), edited: !!patch && Object.keys(patch).length > 0,
         usedIn: this.catalog.usage(id).map((r) => r.title)
       };
@@ -302,6 +304,7 @@ export class IngredientService {
     const id = this.newId();
     const created: ItemSeed = { name: v.name, aisle: input.aisle, shelf: input.shelf.trim().slice(0, 80) };
     if (v.kcal100 !== undefined) created.kcal100 = v.kcal100;
+    if (v.gramsPerPiece !== undefined) created.gramsPer = { pc: v.gramsPerPiece };
     this.store.save(id, { created });
     this.notifier.notify();
     return id;
@@ -316,12 +319,35 @@ export class IngredientService {
     if (doc?.created) {
       const created: ItemSeed = { ...doc.created, name: v.name, aisle: input.aisle, shelf };
       if (v.kcal100 !== undefined) created.kcal100 = v.kcal100; else delete created.kcal100;
+      if (v.gramsPerPiece !== undefined) created.gramsPer = { ...created.gramsPer, pc: v.gramsPerPiece };
       this.store.save(id, { ...doc, created });
     } else {
       const patch: ItemPatch = { name: v.name, aisle: input.aisle, shelf };
       if (v.kcal100 !== undefined) patch.kcal100 = v.kcal100;
+      if (v.gramsPerPiece !== undefined) patch.gramsPer = { ...this.catalog.item(id).gramsPer, pc: v.gramsPerPiece };
+      if (doc?.patch?.aka) patch.aka = doc.patch.aka;
       this.store.save(id, { ...doc, patch });
     }
+    this.notifier.notify();
+  }
+
+  /**
+   * `from` and `into` are the same thing under two names (wrap / tortilla): every recipe that used `from`
+   * now uses `into`, `from` is deleted, and searching or pasting its name still finds `into`.
+   */
+  merge(from: string, into: string): void {
+    const target = this.catalog.canon(into);
+    if (!this.catalog.hasItem(from) || !this.catalog.hasItem(target)) throw new IngredientError("unknown");
+    if (this.catalog.canon(from) !== from || from === target || !this.catalog.itemIds.includes(target)) throw new IngredientError("cannot_merge");
+    const gone = this.catalog.item(from), keep = this.catalog.item(target);
+    const aka = [...new Set([...(keep.aka ?? []), gone.name.ro, gone.name.en, ...(gone.aka ?? [])]
+      .filter((n) => n.trim() && ![keep.name.ro, keep.name.en].some((k) => k.toLowerCase() === n.toLowerCase())))].slice(0, 12);
+    const docs = this.store.all();
+    const keepDoc = docs.get(target);
+    this.store.save(target, keepDoc?.created
+      ? { ...keepDoc, created: { ...keepDoc.created, aka } }
+      : { ...keepDoc, patch: { ...keepDoc?.patch, aka } });
+    this.store.save(from, { ...docs.get(from), deleted: true, mergedInto: target });
     this.notifier.notify();
   }
 
@@ -341,7 +367,7 @@ export class IngredientService {
     this.notifier.notify();
   }
 
-  private validate(input: IngredientInput, selfId: string | null): { name: Localized; kcal100?: number } {
+  private validate(input: IngredientInput, selfId: string | null): { name: Localized; kcal100?: number; gramsPerPiece?: number } {
     const ro = input.ro.trim().slice(0, 80), en = input.en.trim().slice(0, 80);
     if (!ro && !en) throw new IngredientError("empty_name");
     // one language is enough: the other one reuses it
@@ -353,7 +379,12 @@ export class IngredientService {
       if (norm(other.ro) === norm(name.ro) || norm(other.en) === norm(name.en)) throw new IngredientError("duplicate_name");
     }
     const k = input.kcal100;
-    return { name, kcal100: k !== undefined && Number.isFinite(k) && k >= 0 && k <= 900 ? Math.round(k) : undefined };
+    const g = input.gramsPerPiece;
+    return {
+      name,
+      kcal100: k !== undefined && Number.isFinite(k) && k >= 0 && k <= 900 ? Math.round(k) : undefined,
+      gramsPerPiece: g !== undefined && Number.isFinite(g) && g > 0 && g <= 5000 ? Math.round(g * 10) / 10 : undefined
+    };
   }
 }
 

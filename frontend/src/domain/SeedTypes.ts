@@ -23,6 +23,8 @@ export interface ItemSeed {
   kcal100?: number;
   /** grams in one measure of a unit: { pc: 55 } for an egg, { tsp: 2 } for cumin, { ml: 0.92 } for oil */
   gramsPer?: Partial<Record<Unit, number>>;
+  /** other names people use for it (from ingredients merged into this one); searching and pasting recognise them */
+  aka?: string[];
 }
 
 export interface OptionSeed {

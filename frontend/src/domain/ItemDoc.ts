@@ -7,6 +7,8 @@ export interface ItemPatch {
   aisle?: Aisle;
   shelf?: string;
   kcal100?: number;
+  gramsPer?: ItemSeed["gramsPer"];
+  aka?: string[];
 }
 
 /**
@@ -20,6 +22,8 @@ export interface ItemDoc {
   patch?: ItemPatch;
   created?: ItemSeed;
   deleted?: boolean;
+  /** this ingredient was merged into another: every recipe that used it now uses that one */
+  mergedInto?: string;
 }
 
 /** What the Catalog needs from the stored changes. Must return the same Map instance until something changes. */

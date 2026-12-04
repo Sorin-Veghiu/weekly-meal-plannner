@@ -17,26 +17,53 @@ interface UserView {
  * recipes the user pasted in. Single responsibility: lookups. No user *preferences* live here.
  */
 export class Catalog {
-  private readonly seedRecipes: readonly Recipe[];
-  private readonly seedIndex: Map<string, Recipe>;
-  private view: UserView = { source: [], recipes: [], items: {} };
-  private readonly recipeCache = new WeakMap<object, Recipe>();
+  private seedRecipes: readonly Recipe[] = [];
+  private seedIndex = new Map<string, Recipe>();
+  private view: UserView | null = null;
+  private recipeCache = new WeakMap<object, Recipe>();
+  /** which ingredients were merged into which; recipes are rebuilt only when this changes */
+  private aliasSig: string | null = null;
+  private aliasFor: ReadonlyMap<string, ItemDoc> | null = null;
 
   private merged = new Map<string, ItemSeed>();
   private mergedFor: { docs: ReadonlyMap<string, ItemDoc>; view: UserView } | null = null;
 
-  constructor(private readonly seed: SeedBundle, private readonly user?: UserRecipeSource, private readonly edits?: ItemDocSource) {
-    this.seedRecipes = seed.recipes.map((r) => new Recipe(r));
+  constructor(private readonly seed: SeedBundle, private readonly user?: UserRecipeSource, private readonly edits?: ItemDocSource) {}
+
+  /** The ingredient that replaced this one (itself when it was never merged). */
+  canon(id: string): string {
+    const docs = this.docs();
+    let cur = id;
+    for (let i = 0; i < 10; i++) {
+      const to = docs.get(cur)?.mergedInto;
+      if (!to) return cur;
+      cur = to;
+    }
+    return cur;
+  }
+
+  private refreshRecipes(): void {
+    const docs = this.docs();
+    if (this.aliasFor === docs) return;
+    this.aliasFor = docs;
+    const sig = [...docs].filter(([, d]) => d.mergedInto).map(([id, d]) => `${id}>${d.mergedInto}`).sort().join("|");
+    if (sig === this.aliasSig) return;
+    this.aliasSig = sig;
+    const canon = (id: string) => this.canon(id);
+    this.seedRecipes = this.seed.recipes.map((r) => new Recipe(r, canon));
     this.seedIndex = new Map(this.seedRecipes.map((r) => [r.id, r]));
+    this.recipeCache = new WeakMap();
+    this.view = null;
   }
 
   private userView(): UserView {
+    this.refreshRecipes();
     const source = this.user?.all() ?? [];
-    if (source === this.view.source) return this.view;
+    if (this.view && source === this.view.source) return this.view;
     const live = source.filter((d) => !d.deleted && !this.seedIndex.has(d.recipe.id));
     const recipes = live.map((d) => {
       let r = this.recipeCache.get(d.recipe);
-      if (!r) { r = new Recipe(d.recipe); this.recipeCache.set(d.recipe, r); }
+      if (!r) { r = new Recipe(d.recipe, (id) => this.canon(id)); this.recipeCache.set(d.recipe, r); }
       return r;
     });
     const items: Record<string, ItemSeed> = {};
@@ -46,17 +73,20 @@ export class Catalog {
   }
 
   get recipes(): readonly Recipe[] {
+    this.refreshRecipes();
     const u = this.userView().recipes;
     return u.length ? [...this.seedRecipes, ...u] : this.seedRecipes;
   }
 
   recipe(id: string): Recipe {
+    this.refreshRecipes();
     const r = this.seedIndex.get(id) ?? this.userView().recipes.find((x) => x.id === id);
     if (!r) throw new Error(`Unknown recipe ${id}`);
     return r;
   }
 
   hasRecipe(id: string): boolean {
+    this.refreshRecipes();
     return this.seedIndex.has(id) || this.userView().recipes.some((x) => x.id === id);
   }
 
@@ -68,6 +98,7 @@ export class Catalog {
 
   /** The ingredient as it is now: as built (or as first pasted), with the person's changes laid over it. */
   item(id: string): ItemSeed {
+    id = this.canon(id);
     const docs = this.docs(), view = this.userView();
     if (this.mergedFor?.docs !== docs || this.mergedFor.view !== view) { this.merged = new Map(); this.mergedFor = { docs, view }; }
     const hit = this.merged.get(id);
@@ -98,6 +129,12 @@ export class Catalog {
     return this.recipes.filter((r) =>
       r.slots.some((sl) => sl.options.some((o) => o.itemId === id)) ||
       (r.protein?.options.includes(id) ?? false) || (r.side?.options.includes(id) ?? false));
+  }
+
+  /** Every name it goes by: Romanian, English, and the names of ingredients merged into it. */
+  itemNames(id: string): string[] {
+    const i = this.item(id);
+    return [i.name.ro, i.name.en, ...(i.aka ?? [])];
   }
 
   itemName(id: string, lang: Lang): string {
