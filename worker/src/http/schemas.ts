@@ -16,3 +16,6 @@ export const syncRequestSchema = z.object({
 
 /** What a person types into the "look up calories" box: a food name. */
 export const nutritionQuerySchema = z.string().trim().min(2).max(60);
+
+export const emailSchema = z.object({ email: z.string().trim().toLowerCase().email().max(120) });
+export const ownerEmailSchema = z.object({ ownerEmail: z.string().trim().email().max(120) });

@@ -3,6 +3,8 @@
  * imported by both the frontend and the Worker so the two can never drift apart.
  */
 export const DOCUMENT_KINDS = ["variant", "plan", "prefs", "recipe"] as const;
+/** What a shared space holds. Everything else (preferences) stays with the person. */
+export const SHARED_KINDS: readonly WireDocumentKind[] = ["variant", "plan", "recipe"];
 export type WireDocumentKind = (typeof DOCUMENT_KINDS)[number];
 
 export interface WireDocument {
@@ -15,7 +17,27 @@ export interface WireDocument {
 
 export interface SyncRequest { documents: WireDocument[]; }
 export interface SyncResponse { documents: WireDocument[]; accepted: number; server_time: number; }
-export interface MeResponse { email: string; }
+export interface MeResponse {
+  email: string;
+  /** Whose plans, recipes and recipe edits this person sees: their own id, or the owner's when they joined a shared space. Opaque. */
+  scope: string;
+  /** true when `scope` is someone else's space, so this device must not adopt older local plans and recipes into it */
+  shared: boolean;
+}
+
+/** A shared space between people who cook together. */
+export interface SpaceResponse {
+  /** "none": not in a space (you may still own invitations; see `invites`). */
+  role: "none" | "owner" | "member";
+  /** the person whose space this is (yourself when role is "owner") */
+  ownerEmail: string | null;
+  /** everyone in the space except the owner */
+  members: string[];
+  /** open invitations sent by you (owner only) */
+  invites: string[];
+  /** invitations addressed to you, from other people */
+  pending: { ownerEmail: string }[];
+}
 
 /** One food from the nutrition database lookup. */
 export interface NutritionHit { name: string; kcal100: number; }
@@ -27,5 +49,7 @@ export const LIMITS = {
   maxDocBytes: 256 * 1024,
   maxDocsPerUser: 5000,
   maxBodyBytes: 4 * 1024 * 1024,
-  maxKeyLength: 64
+  maxKeyLength: 64,
+  maxSpaceMembers: 5,
+  maxSpaceInvites: 10
 } as const;

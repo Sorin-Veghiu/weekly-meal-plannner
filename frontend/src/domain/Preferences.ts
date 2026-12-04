@@ -26,6 +26,8 @@ export class Preferences {
 export interface SyncSettings {
   email: string;
   lastSyncAt: number;
+  /** whose shared space this device's plans and recipes belong to (see MeResponse.scope); unknown on older installs */
+  scope?: string;
 }
 
 export const EMPTY_SYNC: SyncSettings = { email: "", lastSyncAt: 0 };

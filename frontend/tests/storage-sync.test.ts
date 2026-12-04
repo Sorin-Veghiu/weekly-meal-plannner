@@ -248,3 +248,103 @@ describe("calendar weeks and shopping edits through the composed app", () => {
     expect(app.shopping.lines("en")).toEqual([]);
   });
 });
+
+/** A server that knows about shared spaces: plans, recipes and recipe edits live with the space owner, preferences with the person. */
+class SharingServer {
+  private readonly store = new Map<string, Map<string, StoredDocument>>();
+  /** member -> owner */
+  readonly memberOf = new Map<string, string>();
+  scope(email: string) { return this.memberOf.get(email) ?? email; }
+  docsOf(email: string) { return this.store.get(email) ?? this.store.set(email, new Map()).get(email)!; }
+  private isShared(d: StoredDocument) { return d.kind !== "prefs"; }
+  as(email: string): SyncGateway {
+    return {
+      session: async () => ({ kind: "signedIn", email, scope: this.scope(email), shared: this.scope(email) !== email }),
+      exchange: async (incoming) => {
+        const split = this.scope(email) !== email;
+        for (const d of incoming) {
+          const home = split && this.isShared(d) ? this.docsOf(this.scope(email)) : this.docsOf(email);
+          const k = `${d.kind}/${d.key}`;
+          if ((home.get(k)?.updatedAt ?? -1) < d.updatedAt) home.set(k, structuredClone(d));
+        }
+        const own = [...this.docsOf(email).values()].filter((d) => !split || !this.isShared(d));
+        const shared = split ? [...this.docsOf(this.scope(email)).values()].filter((d) => this.isShared(d)) : [];
+        return { docs: [...own, ...shared].map((d) => structuredClone(d)), serverTime: 0 };
+      }
+    };
+  }
+}
+
+describe("joining and leaving a shared space", () => {
+  const person = (server: SharingServer, email: string, store = new MemoryDocumentStore()) =>
+    compose({ seed: seedBundle, store, gateway: server.as(email), clock: new FakeClock(Date.now()) });
+
+  it("replaces the joiner's old plans with the space's, keeps their preferences, and leaves the owner's data alone", async () => {
+    const server = new SharingServer();
+    const ana = await person(server, "ana@x.com");
+    ana.plan.assign(0, "r1", 2);
+    await ana.sync.syncNow();
+
+    const bob = await person(server, "bob@x.com");
+    bob.plan.assign(5, "r2", 4);          // Bob's own, older plan
+    bob.prefs.update((p) => p.withLang("en"));
+    await bob.sync.syncNow();
+    expect(bob.plan.get().entry(5)!.recipeId).toBe("r2");
+
+    server.memberOf.set("bob@x.com", "ana@x.com"); // Bob accepts Ana's invitation
+    await bob.sync.syncNow();
+    expect(bob.plan.get().entry(0)!.recipeId).toBe("r1");   // Ana's plan
+    expect(bob.plan.get().entry(5)).toBeNull();               // his own did not overwrite hers, and is out of sight
+    expect(bob.prefs.get().lang).toBe("en");                  // preferences stay his
+    expect(server.docsOf("ana@x.com").size).toBeGreaterThan(0);
+
+    await ana.sync.syncNow();
+    expect(ana.plan.get().entry(5)).toBeNull();               // Bob's old plan never reached Ana
+    expect(ana.plan.get().entry(0)!.recipeId).toBe("r1");
+  });
+
+  it("shows each person's changes to the other", async () => {
+    const server = new SharingServer();
+    server.memberOf.set("bob@x.com", "ana@x.com");
+    const ana = await person(server, "ana@x.com");
+    const bob = await person(server, "bob@x.com");
+    await ana.sync.syncNow(); await bob.sync.syncNow();
+    ana.plan.assign(1, "r3", 2);
+    ana.plan.addExtra("Milk", "2 l");
+    await ana.sync.syncNow(); await bob.sync.syncNow();
+    expect(bob.plan.get().entry(1)!.recipeId).toBe("r3");
+    expect(bob.plan.get().extras.map((e) => e.name)).toEqual(["Milk"]);
+  });
+
+  it("does not push a new device's older local plans into a space the person already belongs to", async () => {
+    const server = new SharingServer();
+    server.memberOf.set("bob@x.com", "ana@x.com");
+    const ana = await person(server, "ana@x.com");
+    ana.plan.assign(0, "r1", 2);
+    await ana.sync.syncNow();
+
+    // a device that has local data from before sharing existed (no scope remembered) and signs in for the first time
+    const store = new MemoryDocumentStore();
+    const offline = await compose({ seed: seedBundle, store, gateway: { session: async () => { throw new OfflineError(); }, exchange: async () => { throw new OfflineError(); } } });
+    offline.plan.assign(5, "r2", 4);
+    await new Promise((r) => setTimeout(r, 10));
+    const bob = await person(server, "bob@x.com", store);
+    await bob.sync.syncNow();
+    expect(bob.plan.get().entry(5)).toBeNull();
+    expect([...server.docsOf("ana@x.com").keys()].filter((k) => k.startsWith("plan/"))).toHaveLength(1); // only Ana's week
+  });
+
+  it("returns to the person's own data after leaving, and drops the shared copy from the device", async () => {
+    const server = new SharingServer();
+    const bob = await person(server, "bob@x.com");
+    bob.plan.assign(5, "r2", 4);
+    await bob.sync.syncNow();
+
+    server.memberOf.set("bob@x.com", "ana@x.com");
+    await bob.sync.syncNow();
+    expect(bob.plan.get().entry(5)).toBeNull();
+    server.memberOf.delete("bob@x.com"); // he leaves, or Ana removes him
+    await bob.sync.syncNow();
+    expect(bob.plan.get().entry(5)!.recipeId).toBe("r2");
+  });
+});

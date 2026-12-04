@@ -15,7 +15,9 @@ export class HttpSyncGateway implements SyncGateway {
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     // a static host may answer every path with the app's own page: that is not a server either
     const body = (await res.json().catch(() => null)) as Partial<MeResponse> | null;
-    return typeof body?.email === "string" ? { kind: "signedIn", email: body.email } : { kind: "unavailable" };
+    return typeof body?.email === "string"
+      ? { kind: "signedIn", email: body.email, scope: typeof body.scope === "string" ? body.scope : undefined, shared: body.shared === true }
+      : { kind: "unavailable" };
   }
 
   async exchange(docs: StoredDocument[]): Promise<SyncResult> {

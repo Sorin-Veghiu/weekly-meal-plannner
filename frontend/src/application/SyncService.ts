@@ -1,4 +1,5 @@
 import type { ChangeNotifier } from "./ChangeNotifier";
+import { SHARED_KINDS } from "@shared/contract";
 import { OfflineError, SignedOutError, type Clock, type DocumentSet, type StoredDocument, type SyncGateway, type SyncSettingsStore } from "./ports";
 
 export type SyncState =
@@ -77,10 +78,17 @@ export class SyncService {
       if (known && known !== session.email) await this.docs.replaceAll([]); // someone else's data: drop it
       if (known !== session.email) this.settings.save({ email: session.email, lastSyncAt: 0 }); // first sign-in adopts existing local data
 
+      // Joining, leaving or being removed from a shared space changes whose plans and recipes this person sees.
+      // The old local copies belong to the other side, and last-write-wins would let them overwrite it: drop them first.
+      const before = this.settings.get().scope;
+      if (session.scope !== undefined && (before === undefined ? session.shared === true : before !== session.scope)) {
+        await this.docs.replaceAll(this.docs.all().filter((d) => !(SHARED_KINDS as readonly string[]).includes(d.kind)));
+      }
+
       const outgoing: StoredDocument[] = this.docs.all().filter((d) => d.kind !== "local");
       const result = await this.gateway.exchange(outgoing);
       await this.docs.merge(result.docs);
-      this.settings.save({ email: session.email, lastSyncAt: this.clock.now() });
+      this.settings.save({ email: session.email, lastSyncAt: this.clock.now(), scope: session.scope });
       this.set({ status: "idle", email: session.email, lastSyncAt: this.clock.now() });
     } catch (e) {
       if (e instanceof SignedOutError) this.set({ status: "signedOut" });

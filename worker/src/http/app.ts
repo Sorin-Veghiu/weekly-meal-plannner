@@ -4,13 +4,15 @@ import { secureHeaders } from "hono/secure-headers";
 import { LIMITS, type MeResponse, type NutritionSearchResponse, type SyncResponse, type WireDocument } from "../../../shared/contract";
 import type { Authenticator, NutritionLookup, StoredDocument, User } from "../ports";
 import { ServiceError } from "../ports";
+import type { SpaceService } from "../services/SpaceService";
 import type { SyncService } from "../services/SyncService";
-import { nutritionQuerySchema, syncRequestSchema } from "./schemas";
+import { emailSchema, nutritionQuerySchema, ownerEmailSchema, syncRequestSchema } from "./schemas";
 
 export interface AppDeps {
   /** a function, so configuration errors surface as a clean 503 per request instead of crashing at startup */
   authenticator: () => Authenticator;
   sync: SyncService;
+  space: SpaceService;
   nutrition: NutritionLookup;
   clock: { now(): number };
 }
@@ -55,7 +57,26 @@ export function createApp(deps: AppDeps) {
   // and afterwards sends the person back to the app.
   app.get("/api/login", (c) => c.redirect("/", 302));
 
-  app.get("/api/me", (c) => c.json({ email: c.get("email") } satisfies MeResponse));
+  app.get("/api/me", async (c) => {
+    const scope = await deps.sync.scopeFor(c.get("user"));
+    return c.json({ email: c.get("email"), scope, shared: scope !== c.get("user").id } satisfies MeResponse);
+  });
+
+  const bodyOf = async (c: { req: { json(): Promise<unknown> } }): Promise<unknown> => {
+    try { return await c.req.json(); } catch { throw new ServiceError(400, "invalid_json"); }
+  };
+  const parse = <T>(schema: { safeParse(v: unknown): { success: true; data: T } | { success: false } }, body: unknown): T => {
+    const r = schema.safeParse(body);
+    if (!r.success) throw new ServiceError(400, "invalid_request");
+    return r.data;
+  };
+
+  app.get("/api/space", async (c) => c.json(await deps.space.describe(c.get("user"))));
+  app.post("/api/space/invite", async (c) => { await deps.space.invite(c.get("user"), parse(emailSchema, await bodyOf(c)).email); return c.json(await deps.space.describe(c.get("user"))); });
+  app.post("/api/space/uninvite", async (c) => { await deps.space.uninvite(c.get("user"), parse(emailSchema, await bodyOf(c)).email); return c.json(await deps.space.describe(c.get("user"))); });
+  app.post("/api/space/join", async (c) => { await deps.space.join(c.get("user"), parse(ownerEmailSchema, await bodyOf(c)).ownerEmail); return c.json(await deps.space.describe(c.get("user"))); });
+  app.post("/api/space/leave", async (c) => { await deps.space.leave(c.get("user")); return c.json(await deps.space.describe(c.get("user"))); });
+  app.post("/api/space/remove", async (c) => { await deps.space.remove(c.get("user"), parse(emailSchema, await bodyOf(c)).email); return c.json(await deps.space.describe(c.get("user"))); });
 
   app.get("/api/documents", async (c) => c.json((await deps.sync.list(c.get("user"))).map(toWire)));
 

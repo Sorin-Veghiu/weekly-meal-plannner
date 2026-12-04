@@ -13,6 +13,25 @@ export interface User { id: string; email: string; }
 export interface UserRepository {
   /** Creates the user on first sign-in; returns the same user afterwards. */
   upsertByEmail(email: string, now: number): Promise<User>;
+  /** Finds a person by email, ignoring case. */
+  findByEmail(email: string): Promise<User | null>;
+  findById(id: string): Promise<User | null>;
+}
+
+/** Who shares data with whom. A space is identified by its owner's user id. */
+export interface SpaceRepository {
+  /** The owner of the space this person belongs to as a member, or null. */
+  ownerOf(userId: string): Promise<string | null>;
+  members(ownerId: string): Promise<User[]>;
+  /** Lowercase emails invited by this owner. */
+  invites(ownerId: string): Promise<string[]>;
+  /** Open invitations addressed to this email. */
+  invitesFor(email: string): Promise<User[]>;
+  addInvite(ownerId: string, email: string, now: number): Promise<void>;
+  removeInvite(ownerId: string, email: string): Promise<void>;
+  /** Adds the member and consumes their invitation. */
+  addMember(ownerId: string, userId: string, email: string, now: number): Promise<void>;
+  removeMember(ownerId: string, userId: string): Promise<void>;
 }
 
 export interface StoredDocument {
@@ -34,7 +53,7 @@ export interface DocumentRepository {
 export interface NutritionLookup { search(query: string): Promise<NutritionHit[]>; }
 
 export class ServiceError extends Error {
-  constructor(readonly status: 400 | 401 | 403 | 413 | 502 | 503, readonly code: string, message?: string) {
+  constructor(readonly status: 400 | 401 | 403 | 404 | 409 | 413 | 502 | 503, readonly code: string, message?: string) {
     super(message ?? code);
   }
 }

@@ -13,7 +13,7 @@ import type { ChangeNotifier } from "./ChangeNotifier";
 import { Week } from "../domain/Week";
 import type { KcalEstimator } from "../domain/KcalEstimator";
 import type { Unit } from "../domain/Quantity";
-import type { Clock, NutritionGateway, NutritionHit, PlanReader, PlanStore, PreferencesStore, UserRecipeStore, VariantReader, VariantRepository } from "./ports";
+import type { Clock, NutritionGateway, NutritionHit, SpaceGateway, SpaceInfo, PlanReader, PlanStore, PreferencesStore, UserRecipeStore, VariantReader, VariantRepository } from "./ports";
 import type { RecipeDraft, UserRecipeBuilder } from "../domain/UserRecipeBuilder";
 
 /** Read side for recipes: browsing, searching, opening one with your edits applied. */
@@ -246,5 +246,23 @@ export class NutritionService {
   async search(query: string): Promise<NutritionHit[]> {
     const q = query.trim();
     return q.length < 2 ? [] : this.gateway.search(q.slice(0, 60));
+  }
+}
+
+/** Invite someone, accept an invitation, or leave. After any change the device syncs so it shows the right data at once. */
+export class SpaceService {
+  constructor(private readonly gateway: SpaceGateway, private readonly afterChange: () => Promise<void>) {}
+
+  get(): Promise<SpaceInfo> { return this.gateway.get(); }
+  invite(email: string): Promise<SpaceInfo> { return this.gateway.invite(email); }
+  uninvite(email: string): Promise<SpaceInfo> { return this.gateway.uninvite(email); }
+  remove(email: string): Promise<SpaceInfo> { return this.changed(this.gateway.remove(email)); }
+  join(ownerEmail: string): Promise<SpaceInfo> { return this.changed(this.gateway.join(ownerEmail)); }
+  leave(): Promise<SpaceInfo> { return this.changed(this.gateway.leave()); }
+
+  private async changed(p: Promise<SpaceInfo>): Promise<SpaceInfo> {
+    const info = await p;
+    await this.afterChange();
+    return info;
   }
 }
