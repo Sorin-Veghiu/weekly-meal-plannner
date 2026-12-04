@@ -58,6 +58,12 @@ export function SettingsScreen() {
         {state.status !== "off" && <p className="small muted">{t.signOutHelp}</p>}
       </section>
 
+      <section>
+        <h4>{t.ingTitle}</h4>
+        <p className="small">{t.ingHelpShort}</p>
+        <a className="btn" href="#/ingredients">{t.ingManage}</a>
+      </section>
+
       <SpaceSection syncStatus={state.status} />
 
       <section>

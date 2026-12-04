@@ -2,9 +2,9 @@
  * The wire contract between the app and the sync API. Plain types only (no dependencies),
  * imported by both the frontend and the Worker so the two can never drift apart.
  */
-export const DOCUMENT_KINDS = ["variant", "plan", "prefs", "recipe"] as const;
+export const DOCUMENT_KINDS = ["variant", "plan", "prefs", "recipe", "item"] as const;
 /** What a shared space holds. Everything else (preferences) stays with the person. */
-export const SHARED_KINDS: readonly WireDocumentKind[] = ["variant", "plan", "recipe"];
+export const SHARED_KINDS: readonly WireDocumentKind[] = ["variant", "plan", "recipe", "item"];
 export type WireDocumentKind = (typeof DOCUMENT_KINDS)[number];
 
 export interface WireDocument {

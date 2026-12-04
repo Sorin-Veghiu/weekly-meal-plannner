@@ -1,5 +1,6 @@
-import type { PlanStore, PreferencesStore, SyncSettingsStore, UserRecipeStore, VariantRepository } from "../../application/ports";
+import type { ItemStore, PlanStore, PreferencesStore, SyncSettingsStore, UserRecipeStore, VariantRepository } from "../../application/ports";
 import type { Week } from "../../domain/Week";
+import type { ItemDoc } from "../../domain/ItemDoc";
 import type { UserRecipeDoc } from "../../domain/UserRecipe";
 import { MealPlan, type MealPlanData } from "../../domain/MealPlan";
 import { EMPTY_SYNC, Preferences, type PreferencesData, type SyncSettings } from "../../domain/Preferences";
@@ -52,4 +53,18 @@ export class DocumentUserRecipeStore implements UserRecipeStore {
     return this.memo.docs;
   }
   save(doc: UserRecipeDoc): void { this.cache.put("recipe", doc.recipe.id, doc); }
+}
+
+export class DocumentItemStore implements ItemStore {
+  private memo: { revision: number; docs: ReadonlyMap<string, ItemDoc> } | null = null;
+  constructor(private readonly cache: DocumentCache) {}
+  /** Same Map instance until a document changes, so the catalog can memoize on it. */
+  all(): ReadonlyMap<string, ItemDoc> {
+    if (this.memo?.revision !== this.cache.revision) {
+      const docs = new Map(this.cache.all().filter((d) => d.kind === "item").map((d) => [d.key, d.data as ItemDoc] as const));
+      this.memo = { revision: this.cache.revision, docs };
+    }
+    return this.memo.docs;
+  }
+  save(id: string, doc: ItemDoc): void { this.cache.put("item", id, doc); }
 }

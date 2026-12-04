@@ -7,8 +7,9 @@ import type { Week } from "../domain/Week";
 import type { Preferences, SyncSettings } from "../domain/Preferences";
 import type { RecipeVariant } from "../domain/RecipeVariant";
 import type { UserRecipeDoc, UserRecipeSource } from "../domain/UserRecipe";
+import type { ItemDoc, ItemDocSource } from "../domain/ItemDoc";
 
-export type DocumentKind = "variant" | "plan" | "prefs" | "recipe" | "local";
+export type DocumentKind = "variant" | "plan" | "prefs" | "recipe" | "item" | "local";
 
 /** The unit of storage and sync. `local` documents never leave the device. */
 export interface StoredDocument {
@@ -31,6 +32,7 @@ export interface VariantWriter { save(variant: RecipeVariant): void; }
 export type VariantRepository = VariantReader & VariantWriter;
 
 export interface UserRecipeStore extends UserRecipeSource { save(doc: UserRecipeDoc): void; }
+export interface ItemStore extends ItemDocSource { save(id: string, doc: ItemDoc): void; }
 
 /** One document per calendar week. `legacy()` is the single undated plan saved before weeks existed. */
 export interface PlanStore {

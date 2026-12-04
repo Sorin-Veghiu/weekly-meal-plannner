@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { SLOTS } from "../domain/MealPlan";
 
 export type Route =
-  | { name: "recipes" } | { name: "plan" } | { name: "shop" } | { name: "settings" } | { name: "import" }
+  | { name: "recipes" } | { name: "plan" } | { name: "shop" } | { name: "settings" } | { name: "import" } | { name: "ingredients" }
   | { name: "recipe"; id: string; slot?: number }
   | { name: "cook"; id: string; slot?: number };
 
@@ -19,6 +19,7 @@ export function parseRoute(hash: string): Route {
     case "shop": return { name: "shop" };
     case "settings": return { name: "settings" };
     case "import": return { name: "import" };
+    case "ingredients": return { name: "ingredients" };
     default: return { name: "recipes" };
   }
 }
