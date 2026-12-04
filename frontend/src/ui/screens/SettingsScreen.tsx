@@ -1,6 +1,7 @@
 import { useRef } from "react";
 import { useLang, useServices } from "../AppContext";
 import { Segmented, Stepper, Toast } from "../components/common";
+import { SpaceSection } from "./SpaceSection";
 import { useToast } from "../hooks";
 
 export function SettingsScreen() {
@@ -56,6 +57,8 @@ export function SettingsScreen() {
         )}
         {state.status !== "off" && <p className="small muted">{t.signOutHelp}</p>}
       </section>
+
+      <SpaceSection syncStatus={state.status} />
 
       <section>
         <h4>{t.backupTitle}</h4>

@@ -102,6 +102,16 @@ The Worker checks the login proof itself, so an address that was left unprotecte
 On the iPhone home-screen app, test that signing in works and that the app keeps working after you leave it
 for a day. If the login does not behave inside the home-screen app, open the address in Safari once to sign in again.
 
+## Sharing with your partner (shared space)
+
+In the app: Settings → Shared space → enter their email → Invite. They open the app, see the invitation in the same place and tap Join.
+
+- They must **also** be in the Access policy (Include → Emails), or Cloudflare stops them before the app is reached.
+- Joining replaces the plans and recipes on their phone with the shared ones; their old ones stay on the server and return if they leave.
+- Plans, recipes (including edits) and the shopping list are shared; language and default servings stay personal.
+- If two people edit the same week at the same moment, the last save wins.
+- New database tables: apply `worker/migrations/0002_spaces.sql` to every database (production and preview) before using it.
+
 ## Running it on your computer
 
 ```bash

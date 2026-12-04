@@ -46,7 +46,7 @@ export interface SyncSettingsStore { get(): SyncSettings; save(s: SyncSettings):
 export interface SyncResult { docs: StoredDocument[]; serverTime: number; }
 
 /** Who the server thinks you are. "unavailable" = this copy of the app has no server behind it (static hosting). */
-export type Session = { kind: "signedIn"; email: string } | { kind: "signedOut" } | { kind: "unavailable" };
+export type Session = { kind: "signedIn"; email: string; scope?: string; shared?: boolean } | { kind: "signedOut" } | { kind: "unavailable" };
 
 /** The server said the login is missing or expired. */
 export class SignedOutError extends Error { constructor() { super("signed out"); } }
@@ -69,6 +69,23 @@ export interface DocumentSet {
 /** Looks a food up in an online nutrition database (through our own server). */
 export interface NutritionHit { name: string; kcal100: number; }
 export interface NutritionGateway { search(query: string): Promise<NutritionHit[]>; }
+
+/** The people you share plans, recipes and shopping with. */
+export interface SpaceInfo {
+  role: "none" | "owner" | "member";
+  ownerEmail: string | null;
+  members: string[];
+  invites: string[];
+  pending: { ownerEmail: string }[];
+}
+export interface SpaceGateway {
+  get(): Promise<SpaceInfo>;
+  invite(email: string): Promise<SpaceInfo>;
+  uninvite(email: string): Promise<SpaceInfo>;
+  join(ownerEmail: string): Promise<SpaceInfo>;
+  leave(): Promise<SpaceInfo>;
+  remove(email: string): Promise<SpaceInfo>;
+}
 
 export interface Clock { now(): number; }
 export const systemClock: Clock = { now: () => Date.now() };

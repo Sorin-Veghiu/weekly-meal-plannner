@@ -20,7 +20,7 @@ describe("API", () => {
 
   it("/api/me says who is signed in", async () => {
     const { call } = setup();
-    expect(await (await call("/api/me", { user: "ana@example.com" })).json()).toEqual({ email: "ana@example.com" });
+    expect(await (await call("/api/me", { user: "ana@example.com" })).json()).toMatchObject({ email: "ana@example.com" });
   });
 
   it("syncs a document between two devices of the same user", async () => {

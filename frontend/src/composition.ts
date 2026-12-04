@@ -3,8 +3,8 @@
  * Everything else depends on interfaces (ports) and receives collaborators via constructors.
  */
 import { ChangeNotifier } from "./application/ChangeNotifier";
-import { type Clock, type NutritionGateway, type PersistentDocumentStore, type SyncGateway, systemClock } from "./application/ports";
-import { NutritionService, PlanService, PreferencesService, RecipeService, ShoppingService, UserRecipeService, VariantService } from "./application/services";
+import { type Clock, type NutritionGateway, type PersistentDocumentStore, type SpaceGateway, type SyncGateway, systemClock } from "./application/ports";
+import { NutritionService, PlanService, SpaceService, PreferencesService, RecipeService, ShoppingService, UserRecipeService, VariantService } from "./application/services";
 import { BackupService, SyncService } from "./application/SyncService";
 import { Catalog } from "./domain/Catalog";
 import { CookingMethodRegistry } from "./domain/cooking/CookingMethodRegistry";
@@ -19,6 +19,7 @@ import { ShelfNameResolver } from "./domain/ShelfNameResolver";
 import { ShoppingListBuilder } from "./domain/ShoppingListBuilder";
 import { StepRenderer } from "./domain/StepRenderer";
 import type { SeedBundle } from "./domain/SeedTypes";
+import { HttpSpaceGateway } from "./infrastructure/http/HttpSpaceGateway";
 import { HttpNutritionGateway } from "./infrastructure/http/HttpNutritionGateway";
 import { HttpSyncGateway } from "./infrastructure/http/HttpSyncGateway";
 import { DocumentCache } from "./infrastructure/storage/DocumentCache";
@@ -37,6 +38,7 @@ export interface AppServices {
   glossary: GlossaryLinker;
   userRecipes: UserRecipeService;
   nutrition: NutritionService;
+  space: SpaceService;
 }
 
 export interface CompositionOptions {
@@ -44,6 +46,7 @@ export interface CompositionOptions {
   store: PersistentDocumentStore;
   gateway?: SyncGateway;
   nutritionGateway?: NutritionGateway;
+  spaceGateway?: SpaceGateway;
   clock?: Clock;
   methods?: CookingMethodRegistry;
 }
@@ -64,6 +67,8 @@ export async function compose(o: CompositionOptions): Promise<AppServices> {
   const renderer = new StepRenderer(catalog, o.methods ?? CookingMethodRegistry.withDefaults());
   const recipes = new RecipeService(catalog, variantRepo, prefsStore, resolver, renderer, new DietaryAdvisor(catalog), new RecipeQuery(catalog), new KcalEstimator(catalog));
 
+  const sync = new SyncService(cache, o.gateway ?? new HttpSyncGateway(), new DocumentSyncSettingsStore(cache), notifier, clock);
+
   return {
     catalog,
     notifier,
@@ -72,10 +77,11 @@ export async function compose(o: CompositionOptions): Promise<AppServices> {
     plan: plan,
     shopping: new ShoppingService(plan, recipes, catalog, new ShoppingListBuilder(catalog, new ShelfNameResolver(catalog))),
     prefs: new PreferencesService(prefsStore, notifier),
-    sync: new SyncService(cache, o.gateway ?? new HttpSyncGateway(), new DocumentSyncSettingsStore(cache), notifier, clock),
+    sync,
     backup: new BackupService(cache, notifier, clock),
     glossary: new GlossaryLinker(catalog.glossary),
     userRecipes: new UserRecipeService(userRecipeStore, new UserRecipeBuilder(catalog, new RecipeTextParser()), notifier),
-    nutrition: new NutritionService(o.nutritionGateway ?? new HttpNutritionGateway())
+    nutrition: new NutritionService(o.nutritionGateway ?? new HttpNutritionGateway()),
+    space: new SpaceService(o.spaceGateway ?? new HttpSpaceGateway(), () => sync.syncNow())
   };
 }

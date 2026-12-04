@@ -11,4 +11,12 @@ export class D1UserRepository implements UserRepository {
     if (!row) throw new Error("user row missing after upsert");
     return row;
   }
+
+  findByEmail(email: string): Promise<User | null> {
+    return this.db.prepare("SELECT id, email FROM users WHERE lower(email) = lower(?1)").bind(email).first<User>();
+  }
+
+  findById(id: string): Promise<User | null> {
+    return this.db.prepare("SELECT id, email FROM users WHERE id = ?1").bind(id).first<User>();
+  }
 }
