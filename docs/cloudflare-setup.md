@@ -36,13 +36,16 @@ repository root and builds the frontend itself, so nothing needs to be typed in:
 | Root directory | `/` |
 | Build command | *(leave empty)* |
 | Deploy command | `npx wrangler deploy` |
-| Non-production branch deploy command | `npx wrangler versions upload` |
+| Non-production branch (preview) command | `npx wrangler preview` (Cloudflare's new default) |
 
 If you changed any of these earlier, put them back. A custom build command or a root directory other than `/`
 is what makes builds fail ("Missing entry-point to Worker script").
 
-Preview builds (pull requests) upload a preview version that talks to the **same** database as the live one,
-so treat a preview address like the real app.
+Cloudflare now requires a `previews` block in `wrangler.jsonc` (even an empty one) and does **not** copy production
+settings into previews. Ours defines the variables and a separate database, `weekly-meal-planner-preview`
+(empty, same tables), so a branch can never touch real data. When you fill in the Access values, set them in both
+`vars` and `previews.vars`. Preview URLs are public unless you protect them with Access. When the schema changes,
+apply the new migration to both databases.
 
 ## 2. Create the database
 
