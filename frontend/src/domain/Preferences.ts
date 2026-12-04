@@ -22,11 +22,10 @@ export class Preferences {
   toJSON(): PreferencesData { return { ...this.data }; }
 }
 
-/** Device-only settings: never synced (the token must not travel to other stores). */
+/** Device-only settings: never synced. `email` is whose data this device currently holds. */
 export interface SyncSettings {
-  url: string;
-  token: string;
+  email: string;
   lastSyncAt: number;
 }
 
-export const EMPTY_SYNC: SyncSettings = { url: "", token: "", lastSyncAt: 0 };
+export const EMPTY_SYNC: SyncSettings = { email: "", lastSyncAt: 0 };

@@ -1,0 +1,3 @@
+# Copy to .dev.vars for `npm run dev`. NEVER set ENVIRONMENT=development in wrangler.jsonc or the dashboard:
+# it switches login off and trusts an X-Dev-User header instead.
+ENVIRONMENT=development

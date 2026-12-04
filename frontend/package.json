@@ -8,8 +8,7 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "typecheck": "tsc -b",
-    "gen:api": "openapi-typescript ../backend/openapi.json -o src/infrastructure/http/api-types.ts"
+    "typecheck": "tsc -b"
   },
   "dependencies": {
     "@fontsource/outfit": "^5.1.0",
@@ -22,7 +21,6 @@
     "@types/react-dom": "^18.3.1",
     "@vitejs/plugin-react": "^4.3.4",
     "fake-indexeddb": "^6.0.0",
-    "openapi-typescript": "^7.4.4",
     "typescript": "^5.6.3",
     "vite": "^5.4.11",
     "vite-plugin-pwa": "^0.21.1",

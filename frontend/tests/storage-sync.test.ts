@@ -1,6 +1,6 @@
 import "fake-indexeddb/auto";
 import { describe, expect, it } from "vitest";
-import type { PersistentDocumentStore, StoredDocument, SyncGateway } from "../src/application/ports";
+import { OfflineError, SignedOutError, type PersistentDocumentStore, type Session, type StoredDocument, type SyncGateway } from "../src/application/ports";
 import { compose } from "../src/composition";
 import { IndexedDbDocumentStore } from "../src/infrastructure/storage/IndexedDbDocumentStore";
 import { MemoryDocumentStore } from "../src/infrastructure/storage/MemoryDocumentStore";
@@ -47,41 +47,59 @@ describe("persistence through the composed app", () => {
   });
 });
 
-/** A fake server with last-write-wins semantics, like the FastAPI backend. */
+/** A fake server with last-write-wins semantics and one document store per signed-in person. */
 class FakeServer implements SyncGateway {
-  docs = new Map<string, StoredDocument>();
+  accounts = new Map<string, Map<string, StoredDocument>>();
   calls = 0;
-  async exchange(_url: string, token: string, incoming: StoredDocument[]) {
+  /** who the browser is signed in as; null = signed out; "offline" = unreachable; "static" = no server at all */
+  who: string | null | "offline" | "static" = "ana@x.com";
+  async session(): Promise<Session> {
+    if (this.who === "offline") throw new OfflineError();
+    if (this.who === "static") return { kind: "unavailable" };
+    return this.who ? { kind: "signedIn", email: this.who } : { kind: "signedOut" };
+  }
+  docsOf(email: string) { return this.accounts.get(email) ?? this.accounts.set(email, new Map()).get(email)!; }
+  async exchange(incoming: StoredDocument[]) {
     this.calls++;
-    if (token !== "secret") throw new Error("unauthorized");
+    if (!this.who || this.who === "offline" || this.who === "static") throw new SignedOutError();
+    const docs = this.docsOf(this.who);
     for (const d of incoming) {
       const k = `${d.kind}/${d.key}`;
-      if ((this.docs.get(k)?.updatedAt ?? -1) < d.updatedAt) this.docs.set(k, structuredClone(d));
+      if ((docs.get(k)?.updatedAt ?? -1) < d.updatedAt) docs.set(k, structuredClone(d));
     }
-    return { docs: [...this.docs.values()].map((d) => structuredClone(d)), serverTime: 0 };
+    return { docs: [...docs.values()].map((d) => structuredClone(d)), serverTime: 0 };
   }
 }
 
+const open = (server: FakeServer, clock?: FakeClock, store = new MemoryDocumentStore()) =>
+  compose({ seed: seedBundle, store, gateway: server, clock });
+
 describe("SyncService", () => {
-  it("is off until configured and never sends the token/local docs", async () => {
+  it("stays local-only when there is no server, and stops asking", async () => {
     const server = new FakeServer();
-    const a = await compose({ seed: seedBundle, store: new MemoryDocumentStore(), gateway: server });
+    server.who = "static";
+    const a = await open(server);
+    await a.sync.syncNow();
     await a.sync.syncNow();
     expect(server.calls).toBe(0);
     expect(a.sync.getState().status).toBe("off");
-    a.sync.configure("http://x", "secret");
+  });
+
+  it("uploads for the signed-in person, never sends device-only documents", async () => {
+    const server = new FakeServer();
+    const a = await open(server);
+    a.plan.assign(0, "r1", 2);
     await a.sync.syncNow();
-    expect(server.calls).toBe(1);
-    expect([...server.docs.keys()].some((k) => k.startsWith("local/"))).toBe(false);
+    expect(a.sync.getState()).toMatchObject({ status: "idle", email: "ana@x.com" });
+    expect([...server.docsOf("ana@x.com").keys()].some((k) => k.startsWith("local/"))).toBe(false);
+    expect(server.docsOf("ana@x.com").has("plan/week")).toBe(true);
   });
 
   it("propagates edits between two devices, newest wins", async () => {
     const server = new FakeServer();
     const clockA = new FakeClock(1000), clockB = new FakeClock(1000);
-    const phone = await compose({ seed: seedBundle, store: new MemoryDocumentStore(), gateway: server, clock: clockA });
-    const laptop = await compose({ seed: seedBundle, store: new MemoryDocumentStore(), gateway: server, clock: clockB });
-    phone.sync.configure("http://x", "secret");
-    laptop.sync.configure("http://x", "secret");
+    const phone = await open(server, clockA);
+    const laptop = await open(server, clockB);
 
     phone.variants.update("r2", (v) => v.withProtein("turkey_breast"));
     await phone.sync.syncNow();
@@ -97,13 +115,72 @@ describe("SyncService", () => {
     expect(phone.variants.get("r2").protein).toBe("chicken_breast");
   });
 
-  it("reports errors without breaking the app", async () => {
-    const a = await compose({ seed: seedBundle, store: new MemoryDocumentStore(), gateway: new FakeServer() });
-    a.sync.configure("http://x", "wrong");
+  it("keeps two people's data apart on the server", async () => {
+    const server = new FakeServer();
+    const ana = await open(server);
+    ana.plan.assign(0, "r1", 2);
+    await ana.sync.syncNow();
+    server.who = "bob@x.com";
+    const bob = await open(server);
+    await bob.sync.syncNow();
+    expect(bob.plan.get().filledCount).toBe(0);
+  });
+
+  it("drops the previous person's local data when someone else signs in on the same browser", async () => {
+    const server = new FakeServer();
+    const store = new MemoryDocumentStore();
+    const a = await open(server, undefined, store);
+    a.plan.assign(0, "r1", 2);
     await a.sync.syncNow();
-    expect(a.sync.getState()).toEqual({ status: "error", message: "unauthorized" });
+    await new Promise((r) => setTimeout(r, 10));
+
+    server.who = "bob@x.com";
+    const b = await open(server, undefined, store); // same browser storage, different person
+    expect(b.plan.get().filledCount).toBe(1);        // still there until the first sync
+    await b.sync.syncNow();
+    expect(b.plan.get().filledCount).toBe(0);
+    expect(b.sync.getState()).toMatchObject({ status: "idle", email: "bob@x.com" });
+    expect(server.docsOf("ana@x.com").has("plan/week")).toBe(true); // Ana's server copy is untouched
+  });
+
+  it("adopts offline work done before the first sign-in", async () => {
+    const server = new FakeServer();
+    server.who = null;
+    const a = await open(server);
+    a.plan.assign(1, "r3", 2);
+    await a.sync.syncNow();
+    expect(a.sync.getState().status).toBe("signedOut");
+    server.who = "ana@x.com";
+    await a.sync.syncNow();
+    expect(server.docsOf("ana@x.com").has("plan/week")).toBe(true);
+  });
+
+  it("reports signed-out and offline without breaking the app", async () => {
+    const server = new FakeServer();
+    const a = await open(server);
+    await a.sync.syncNow();
+    server.who = null;
+    await a.sync.syncNow();
+    expect(a.sync.getState()).toEqual({ status: "signedOut" });
+    server.who = "offline";
+    await a.sync.syncNow();
+    expect(a.sync.getState()).toEqual({ status: "offline", email: "ana@x.com" });
     a.plan.assign(0, "r1", 2);
     expect(a.plan.get().filledCount).toBe(1);
+  });
+
+  it("sign-out wipes the local copy only after the upload is confirmed", async () => {
+    const server = new FakeServer();
+    const a = await open(server);
+    a.plan.assign(0, "r1", 2);
+    server.who = "offline";
+    expect(await a.sync.signOutAndWipe()).toBe("unsynced");
+    expect(a.plan.get().filledCount).toBe(1); // nothing lost
+
+    server.who = "ana@x.com";
+    expect(await a.sync.signOutAndWipe()).toBe("ok");
+    expect(a.plan.get().filledCount).toBe(0);
+    expect(server.docsOf("ana@x.com").has("plan/week")).toBe(true); // it is safe on the server
   });
 });
 
@@ -111,9 +188,8 @@ describe("BackupService", () => {
   it("exports and imports everything except device-only settings", async () => {
     const a = await compose({ seed: seedBundle, store: new MemoryDocumentStore() });
     a.variants.update("r5", (v) => v.withServings(4));
-    a.sync.configure("http://x", "secret");
     const json = a.backup.export();
-    expect(json).not.toContain("secret");
+    expect(json).not.toContain("local");
 
     const b = await compose({ seed: seedBundle, store: new MemoryDocumentStore() });
     await b.backup.import(json);

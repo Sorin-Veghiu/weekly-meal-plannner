@@ -1,0 +1,33 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // Must match the Worker's name in Cloudflare (Workers & Pages), or the build is rejected.
+  "name": "weekly-meal-plannner",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-06-01",
+
+  // The built app (frontend/dist) is served as static files; only /api/* runs the Worker.
+  "assets": {
+    "directory": "../frontend/dist",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+
+  // The per-user database (Storage & Databases -> D1 -> weekly-meal-planner). The ID is an identifier, not a secret.
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "weekly-meal-planner",
+      "database_id": "d07227e8-afee-4548-8891-0500a75e8d70",
+      "migrations_dir": "migrations"
+    }
+  ],
+
+  // From Zero Trust -> Access -> Applications -> your app. Neither value is a secret.
+  // Until both are filled in, every /api request is refused (the Worker fails closed).
+  "vars": {
+    "ACCESS_TEAM_DOMAIN": "REPLACE_WITH_TEAM_NAME.cloudflareaccess.com",
+    "ACCESS_AUD": "REPLACE_WITH_ACCESS_APPLICATION_AUD_TAG"
+  },
+
+  "observability": { "enabled": true }
+}
