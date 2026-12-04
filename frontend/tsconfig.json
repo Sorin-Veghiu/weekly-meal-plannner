@@ -15,7 +15,7 @@
     "noEmit": true,
     "types": ["vite/client", "vite-plugin-pwa/client"],
     "baseUrl": ".",
-    "paths": { "@seed/*": ["../shared/seed/*"] }
+    "paths": { "@seed/*": ["../shared/seed/*"], "@shared/*": ["../shared/*"] }
   },
-  "include": ["src", "tests", "../shared/seed/*.json"]
+  "include": ["src", "tests", "../shared/seed/*.json", "../shared/contract.ts"]
 }

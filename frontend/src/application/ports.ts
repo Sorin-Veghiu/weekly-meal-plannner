@@ -37,8 +37,17 @@ export interface SyncSettingsStore { get(): SyncSettings; save(s: SyncSettings):
 
 export interface SyncResult { docs: StoredDocument[]; serverTime: number; }
 
+/** Who the server thinks you are. "unavailable" = this copy of the app has no server behind it (static hosting). */
+export type Session = { kind: "signedIn"; email: string } | { kind: "signedOut" } | { kind: "unavailable" };
+
+/** The server said the login is missing or expired. */
+export class SignedOutError extends Error { constructor() { super("signed out"); } }
+/** The server could not be reached (no internet, timeout). Not an error worth alarming anyone about. */
+export class OfflineError extends Error { constructor() { super("offline"); } }
+
 export interface SyncGateway {
-  exchange(url: string, token: string, docs: StoredDocument[]): Promise<SyncResult>;
+  session(): Promise<Session>;
+  exchange(docs: StoredDocument[]): Promise<SyncResult>;
 }
 
 /** What sync and backup need from local storage — nothing more. */

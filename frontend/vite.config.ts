@@ -5,12 +5,13 @@ import { VitePWA } from "vite-plugin-pwa";
 import { fileURLToPath } from "node:url";
 
 const seed = fileURLToPath(new URL("../shared/seed", import.meta.url));
+const shared = fileURLToPath(new URL("../shared", import.meta.url));
 
-// Relative base so the same build works at "/" (Caddy) and "/weekly-meal-planner/" (GitHub Pages).
+// Relative base so the same build works at "/" (Cloudflare) and "/weekly-meal-planner/" (GitHub Pages).
 export default defineConfig({
   base: "./",
-  resolve: { alias: { "@seed": seed } },
-  server: { fs: { allow: [".", seed] }, proxy: { "/api": "http://localhost:8000" } },
+  resolve: { alias: { "@seed": seed, "@shared": shared } },
+  server: { fs: { allow: [".", seed, shared] }, proxy: { "/api": "http://localhost:8787" } },
   plugins: [
     react(),
     VitePWA({
@@ -35,7 +36,7 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ["**/*.{js,css,html,svg,png,woff2}"],
-        navigateFallbackDenylist: [/^\/api/]
+        navigateFallbackDenylist: [/^\/api/, /^\/cdn-cgi/]
       }
     })
   ],

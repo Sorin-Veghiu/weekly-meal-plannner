@@ -1,0 +1,15 @@
+import { z } from "zod";
+import { DOCUMENT_KINDS, LIMITS, type SyncRequest } from "../../../shared/contract";
+
+const encoder = new TextEncoder();
+
+const documentSchema = z.object({
+  kind: z.enum(DOCUMENT_KINDS),
+  key: z.string().regex(/^[A-Za-z0-9._:-]+$/).max(LIMITS.maxKeyLength),
+  data: z.record(z.string(), z.unknown()).refine((d) => encoder.encode(JSON.stringify(d)).length <= LIMITS.maxDocBytes, "document too large"),
+  updated_at: z.number().int().nonnegative()
+});
+
+export const syncRequestSchema = z.object({
+  documents: z.array(documentSchema).max(LIMITS.maxDocsPerRequest)
+}) satisfies z.ZodType<SyncRequest>;

@@ -5,6 +5,7 @@ on:
     branches: [main]
   pull_request:
 
+# Deployment is not done here: Cloudflare builds and deploys every push to main (see docs/cloudflare-setup.md).
 jobs:
   frontend:
     runs-on: ubuntu-latest
@@ -14,29 +15,17 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json }
       - run: npm ci
+      - run: npm run typecheck
       - run: npm test
       - run: npm run build
-      - uses: actions/upload-pages-artifact@v3
-        if: github.ref == 'refs/heads/main'
-        with: { path: frontend/dist }
 
-  backend:
+  worker:
     runs-on: ubuntu-latest
-    defaults: { run: { working-directory: backend } }
+    defaults: { run: { working-directory: worker } }
     steps:
       - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v4
-        with: { python-version: "3.12" }
-      - run: uv sync --frozen
-      - run: uv run pytest -q
-
-  # The PWA alone (no backend) on GitHub Pages: free HTTPS, so it installs on iPhone.
-  pages:
-    if: github.ref == 'refs/heads/main'
-    needs: [frontend, backend]
-    runs-on: ubuntu-latest
-    permissions: { pages: write, id-token: write }
-    environment: { name: github-pages, url: "${{ steps.deploy.outputs.page_url }}" }
-    steps:
-      - id: deploy
-        uses: actions/deploy-pages@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: worker/package-lock.json }
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test

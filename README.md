@@ -1,87 +1,76 @@
 # Weekly Meal Planner
 
-Plan a week of dinners, adjust every recipe to your taste, and cook it step by step, written for someone who has never cooked. You can use it in a normal browser or install it on an iPhone from Safari's **Share → Add to Home Screen**. It works offline.
+Plan a week of meals, adjust every recipe to your taste, add your own recipes, and cook step by step, written for someone who has never cooked. Use it in a normal browser or install it on an iPhone from Safari's **Share → Add to Home Screen**. It works offline, and with an account it keeps every device in step.
 
 Romanian / English. Recipes are reflux-friendly by default, and the shopping list shows the shelf names used in Austrian supermarkets (Spar, Lidl, Billa).
 
 ## What it does
 
 - **12 dinner recipes** (from the *Cine rapide* planner), each with a choice of meat and side dish.
-- **Edit any recipe**:
-  - swap an ingredient for one of its alternatives, change the amount, or remove it
-  - add your own ingredients
-  - rewrite any step in your own words
-  - "Back to the original recipe" undoes all of it
-- **1–6 servings.** Every quantity rescales, including amounts written inside the steps (for example the rice water, or "cook in 2 batches").
-- **Beginner steps.** Each step has the exact hob setting (1–9 on an electric hob), a timer, what "done" looks like, why it matters, and safety notes. Cooking terms like *simmer* or *rest* are underlined; tap one for an explanation.
-- **Cook mode.** One step per screen in large text, with a timer. Swipe or tap to move between steps, and the screen stays on.
-- **Reflux note on every recipe.** It lists the common triggers the default version leaves out (tomato, citrus, raw onion, garlic, mustard, vinegar), and warns if you add one back.
-- **Week plan and shopping list.** The list adds up quantities across the week, groups items by aisle, lets you tick items off, and can be shared.
-- **Sync between devices (optional).** Run the Python server and the phone and laptop share the same data. Without it, everything stays on the device; export/import a JSON backup instead.
+- **Edit any recipe**: swap an ingredient, change an amount, remove one, add your own, rewrite any step. "Back to the original recipe" undoes it all.
+- **Add your own recipes by pasting text** (English or Romanian). The app reads title, servings, ingredients and steps, matches ingredients to the built-in ones, and shows you how it understood them before saving.
+- **1–6 servings.** Every quantity rescales, including amounts written inside the steps.
+- **Beginner steps.** Hob setting (1–9), timer, what "done" looks like, why it matters, safety notes. Cooking terms are underlined; tap one for an explanation.
+- **Cook mode.** One step per screen in large text, with a timer. The screen stays on.
+- **Reflux note on every recipe**, listing the common triggers the default version leaves out, and a warning if you add one back.
+- **Week plan** with breakfast, lunch and dinner for each day, and a **shopping list** that adds up quantities across the week and groups them by aisle.
+- **Accounts and sync.** Each person signs in (Cloudflare Access) and gets their own recipes, edits, plans and lists on every device. Without an account the app keeps everything on the device; export/import a JSON backup instead.
 
 ## Architecture
 
 ```
-shared/seed/        recipe content (JSON, bilingual) — single source for app and API
-frontend/           TypeScript + React PWA
-  src/domain/         pure classes: Quantity, Recipe, RecipeVariant, RecipeResolver,
-                      StepRenderer, cooking/* strategies, DietaryAdvisor,
-                      ShoppingListBuilder, MealPlan, GlossaryLinker, RecipeQuery
-  src/application/    use-case services + ports (interfaces)
+shared/seed/        recipe content (JSON, bilingual)
+shared/contract.ts  the request/response types shared by the app and the API
+frontend/           TypeScript + React PWA, offline-first (IndexedDB)
+  src/domain/         pure classes: Quantity, Recipe, RecipeVariant, RecipeResolver, StepRenderer,
+                      cooking/* strategies, DietaryAdvisor, ShoppingListBuilder, MealPlan,
+                      RecipeTextParser, UserRecipeBuilder, ...
+  src/application/    use-case services + ports (interfaces), SyncService
   src/infrastructure/ IndexedDB / memory stores, HTTP sync gateway, seed loader
   src/ui/             thin React screens
   src/composition.ts  the only place concrete classes are wired together
-backend/            Python FastAPI (optional sync server)
-  app/api → app/services → app/repositories (Protocol) → app/models (SQLModel/SQLite)
+worker/             Cloudflare Worker (TypeScript, Hono) + D1 database
+  src/http → src/services → src/repositories (ports) → D1
+  src/auth/           Cloudflare Access token verification
+  migrations/         database schema
+docs/cloudflare-setup.md   step-by-step deployment
 ```
-
-How SOLID shows up in the code:
 
 | Principle | Where |
 |---|---|
-| Single responsibility | `RecipeResolver` applies your edits and servings; `StepRenderer` writes the steps; `ShoppingListBuilder` adds up quantities; `DietaryAdvisor` explains reflux triggers; `ShelfNameResolver` looks up Austrian shelf names. |
-| Open/closed | Each way of cooking (`StripPanFry`, `SteakSear`, `MinceBrown`, `OvenRoast`, `AbsorptionRice`, …) is a `CookingMethodStrategy` in a registry. A new cut of meat means a new class and one `register` call. |
-| Liskov substitution | `MemoryDocumentStore` and `IndexedDbDocumentStore` (frontend), and `InMemoryDocumentRepository` and `SqlDocumentRepository` (backend), each pass the same contract test. |
-| Interface segregation | Separate small ports (`VariantReader`, `VariantWriter`, `PlanStore`, `PreferencesStore`, `SyncSettingsStore`, `DocumentSet`, `SyncGateway`) instead of one large repository interface. |
-| Dependency inversion | Services receive interfaces through their constructors. `composition.ts` (frontend) and `create_app` / `deps.py` (backend) are the only places concrete classes are chosen. |
+| Single responsibility | `RecipeResolver` applies your edits; `StepRenderer` writes the steps; `ShoppingListBuilder` adds quantities; `DietaryAdvisor` explains reflux triggers; `RecipeTextParser` reads pasted text. |
+| Open/closed | Each way of cooking is a `CookingMethodStrategy` in a registry. A new cut of meat is a new class and one `register` call. |
+| Liskov substitution | `MemoryDocumentStore` and `IndexedDbDocumentStore` pass the same contract test; the Worker's services run unchanged against any `DocumentRepository`. |
+| Interface segregation | Small ports (`VariantReader`, `PlanStore`, `SyncGateway`, `Authenticator`, `DocumentRepository`, …). |
+| Dependency inversion | Services get interfaces through constructors. `composition.ts` (app) and `worker/src/index.ts` (API) are the only places concrete classes are chosen. |
 
-The frontend's API types are generated from the backend's OpenAPI schema (`npm run gen:api`), so the request/response shapes are defined once.
-
-**Sync model.** Documents are your recipe variants, the week plan and preferences. Each carries the time of its last edit, and the newest version wins. The sync token and server address never leave the device.
+**Sync model.** Your data is a set of documents (recipe edits, own recipes, the plan, preferences). Each carries the time of its last edit and the newest version wins. One browser holds one person's data: if someone else signs in on it, the previous person's local copy is dropped first.
 
 ## Run it
 
-### Frontend only (no server)
+### Just the app (no account, data stays on the device)
 
 ```bash
 cd frontend && npm ci && npm run dev
 ```
 
-Open http://localhost:5173. To put it on your iPhone, publish it on any HTTPS static host. GitHub Pages works: push to `main`, enable Pages ("GitHub Actions" source), and `.github/workflows/ci.yml` builds and deploys it.
+Open http://localhost:5173.
 
-### Full stack with Docker (HTTPS via Caddy)
+### The app with the API and database, locally
 
 ```bash
-cp .env.example .env
+cd frontend && npm ci && npm run build
 ```
 
 ```bash
-python3 -c "import secrets; print(secrets.token_urlsafe(24))"
+cd worker && npm ci && cp .dev.vars.example .dev.vars && npx wrangler d1 migrations apply DB --local && npx wrangler dev
 ```
 
-Put that token in `.env` as `WMP_TOKEN`. Set `WMP_DOMAIN` to a domain that points at the machine, or leave it as `localhost`.
+Open http://localhost:8787. `.dev.vars` switches the login off for local work only.
 
-```bash
-docker compose up -d --build
-```
+### Put it online
 
-Open `https://<your domain>` on the phone, then go to **Settings → Sync** and enter the same address and the token.
-
-### Backend for development
-
-```bash
-cd backend && uv sync && WMP_TOKEN=dev-token-0123456789 WMP_STATIC_DIR=../frontend/dist uv run uvicorn app.main:create_app --factory --reload
-```
+Follow [docs/cloudflare-setup.md](docs/cloudflare-setup.md): Cloudflare hosts the app and the database, and Access provides the login for the people you list.
 
 ## Tests
 
@@ -90,24 +79,21 @@ cd frontend && npm test
 ```
 
 ```bash
-cd backend && uv run pytest
+cd worker && npm test
 ```
 
-The end-to-end scripts need a running server:
+Browser tests (need the Worker running as above):
 
 ```bash
-cd frontend && node e2e/iphone.e2e.cjs http://localhost:8000
+cd frontend && node e2e/iphone.e2e.cjs http://localhost:8787
 ```
 
 ```bash
-cd frontend && node e2e/sync.e2e.cjs http://localhost:8000 <token>
+cd frontend && node e2e/sync.e2e.cjs http://localhost:8787
 ```
 
 ## Limits
 
-- iOS may clear a home-screen app's data if it isn't opened for several weeks. Use sync, or export a backup now and then.
-- Calories are the cookbooks' figures per serving. They are not recalculated when you edit ingredients.
-
-## License
-
-MIT, see [LICENSE](LICENSE).
+- iOS may clear a home-screen app's data if it isn't opened for several weeks. With an account the data is safe on the server; without one, export a backup now and then.
+- Calories are the cookbooks' figures per serving and are not recalculated when you edit ingredients. Own recipes show no calories.
+- Pasted recipe steps are kept exactly as written; the app does not rewrite them into beginner detail.

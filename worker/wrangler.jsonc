@@ -1,0 +1,33 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "weekly-meal-planner",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-06-01",
+
+  // The built app (frontend/dist) is served as static files; only /api/* runs the Worker.
+  "assets": {
+    "directory": "../frontend/dist",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+
+  // The per-user database. Replace database_id with the ID shown in the Cloudflare dashboard
+  // (Storage & Databases -> D1 -> weekly-meal-planner). It is an identifier, not a secret.
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "weekly-meal-planner",
+      "database_id": "REPLACE_WITH_D1_DATABASE_ID",
+      "migrations_dir": "migrations"
+    }
+  ],
+
+  // From Zero Trust -> Access -> Applications -> your app. Neither value is a secret.
+  // Until both are filled in, every /api request is refused (the Worker fails closed).
+  "vars": {
+    "ACCESS_TEAM_DOMAIN": "REPLACE_WITH_TEAM_NAME.cloudflareaccess.com",
+    "ACCESS_AUD": "REPLACE_WITH_ACCESS_APPLICATION_AUD_TAG"
+  },
+
+  "observability": { "enabled": true }
+}

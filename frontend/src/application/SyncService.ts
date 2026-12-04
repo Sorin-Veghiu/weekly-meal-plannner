@@ -1,20 +1,27 @@
 import type { ChangeNotifier } from "./ChangeNotifier";
-import type { Clock, DocumentSet, StoredDocument, SyncGateway, SyncSettingsStore } from "./ports";
+import { OfflineError, SignedOutError, type Clock, type DocumentSet, type StoredDocument, type SyncGateway, type SyncSettingsStore } from "./ports";
 
 export type SyncState =
+  /** no server behind this copy of the app: everything stays on this device */
   | { status: "off" }
-  | { status: "idle"; lastSyncAt: number }
-  | { status: "syncing" }
+  | { status: "idle"; email: string; lastSyncAt: number }
+  | { status: "syncing"; email: string }
+  | { status: "signedOut" }
+  | { status: "offline"; email: string }
   | { status: "error"; message: string };
 
 /**
- * Optional: pushes local documents to the backend and pulls newer ones (last write wins).
+ * Keeps this device's documents and your account on the server in step (last write wins).
  * The app never waits on it — everything works offline from local storage.
+ *
+ * One device can hold one person's data at a time: when a different person signs in on the same
+ * browser, the previous person's local copy is dropped first, so nobody sees someone else's recipes.
  */
 export class SyncService {
   private state: SyncState = { status: "off" };
   private timer: ReturnType<typeof setTimeout> | undefined;
   private running: Promise<void> | null = null;
+  private serverless = false;
 
   constructor(
     private readonly docs: DocumentSet,
@@ -24,54 +31,62 @@ export class SyncService {
     private readonly clock: Clock,
     private readonly debounceMs = 2000
   ) {
-    this.refreshState();
     docs.onWrite((d) => { if (d.kind !== "local") this.schedule(); });
-  }
-
-  get enabled(): boolean {
-    const s = this.settings.get();
-    return !!s.url && !!s.token;
   }
 
   getState(): SyncState { return this.state; }
 
-  configure(url: string, token: string): void {
-    this.settings.save({ ...this.settings.get(), url: url.trim(), token: token.trim(), lastSyncAt: 0 });
-    this.refreshState();
-    this.notifier.notify();
-  }
-
-  disable(): void { this.configure("", ""); }
-
   schedule(): void {
-    if (!this.enabled) return;
+    if (this.serverless || this.state.status === "signedOut") return;
     clearTimeout(this.timer);
     this.timer = setTimeout(() => void this.syncNow(), this.debounceMs);
   }
 
-  async syncNow(): Promise<void> {
-    if (!this.enabled) return;
-    if (this.running) return this.running;
-    this.running = this.run().finally(() => { this.running = null; });
+  syncNow(): Promise<void> {
+    if (this.serverless) return Promise.resolve();
+    if (!this.running) this.running = this.run().finally(() => { this.running = null; });
     return this.running;
   }
 
-  private async run(): Promise<void> {
-    const s = this.settings.get();
-    this.set({ status: "syncing" });
-    try {
-      const outgoing: StoredDocument[] = this.docs.all().filter((d) => d.kind !== "local");
-      const result = await this.gateway.exchange(s.url, s.token, outgoing);
-      await this.docs.merge(result.docs);
-      this.settings.save({ ...this.settings.get(), lastSyncAt: this.clock.now() });
-      this.set({ status: "idle", lastSyncAt: this.clock.now() });
-    } catch (e) {
-      this.set({ status: "error", message: e instanceof Error ? e.message : String(e) });
-    }
+  /**
+   * For a shared device: upload what is pending, then remove the local copy.
+   * Returns "unsynced" (and removes nothing) when the upload could not be confirmed.
+   */
+  async signOutAndWipe(): Promise<"ok" | "unsynced"> {
+    await this.syncNow();
+    if (this.state.status !== "idle") return "unsynced";
+    await this.discardLocalData();
+    return "ok";
   }
 
-  private refreshState(): void {
-    this.state = this.enabled ? { status: "idle", lastSyncAt: this.settings.get().lastSyncAt } : { status: "off" };
+  /** Remove this device's copy without uploading (the user accepted losing unsynced edits). */
+  async discardLocalData(): Promise<void> {
+    await this.docs.replaceAll([]);
+    this.settings.save({ email: "", lastSyncAt: 0 });
+    this.set({ status: "signedOut" });
+  }
+
+  private async run(): Promise<void> {
+    const known = this.settings.get().email;
+    try {
+      const session = await this.gateway.session();
+      if (session.kind === "unavailable") { this.serverless = true; this.set({ status: "off" }); return; }
+      if (session.kind === "signedOut") { this.set({ status: "signedOut" }); return; }
+
+      this.set({ status: "syncing", email: session.email });
+      if (known && known !== session.email) await this.docs.replaceAll([]); // someone else's data: drop it
+      if (known !== session.email) this.settings.save({ email: session.email, lastSyncAt: 0 }); // first sign-in adopts existing local data
+
+      const outgoing: StoredDocument[] = this.docs.all().filter((d) => d.kind !== "local");
+      const result = await this.gateway.exchange(outgoing);
+      await this.docs.merge(result.docs);
+      this.settings.save({ email: session.email, lastSyncAt: this.clock.now() });
+      this.set({ status: "idle", email: session.email, lastSyncAt: this.clock.now() });
+    } catch (e) {
+      if (e instanceof SignedOutError) this.set({ status: "signedOut" });
+      else if (e instanceof OfflineError) this.set(known ? { status: "offline", email: known } : { status: "off" });
+      else this.set({ status: "error", message: e instanceof Error ? e.message : String(e) });
+    }
   }
 
   private set(s: SyncState): void {

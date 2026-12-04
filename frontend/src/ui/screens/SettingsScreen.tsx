@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import { useLang, useServices } from "../AppContext";
 import { Segmented, Stepper, Toast } from "../components/common";
 import { useToast } from "../hooks";
@@ -9,9 +9,14 @@ export function SettingsScreen() {
   const [toast, showToast] = useToast();
   const prefs = s.prefs.get();
   const state = s.sync.getState();
-  const [url, setUrl] = useState(() => (s.sync.enabled ? "" : location.origin));
-  const [token, setToken] = useState("");
   const file = useRef<HTMLInputElement>(null);
+
+  const leave = () => { location.assign("/cdn-cgi/access/logout"); };
+  const signOut = async () => {
+    if (await s.sync.signOutAndWipe() === "ok") return leave();
+    // the upload could not be confirmed: never throw away edits without asking
+    if (confirm(t.signOutUnsynced)) { await s.sync.discardLocalData(); leave(); }
+  };
 
   const download = () => {
     const blob = new Blob([s.backup.export()], { type: "application/json" });
@@ -34,22 +39,22 @@ export function SettingsScreen() {
 
       <section>
         <h4>{t.syncTitle}</h4>
-        <p className="small">{t.syncHelp}</p>
+        <p className="small">{state.status === "off" ? t.syncHelpOff : t.syncHelp}</p>
         <p><b>{t.syncStatus[state.status]}</b>
+          {"email" in state && <span className="small muted"> · {state.email}</span>}
           {state.status === "idle" && state.lastSyncAt > 0 && <span className="small muted"> · {t.lastSync} {new Date(state.lastSyncAt).toLocaleString(lang)}</span>}
           {state.status === "error" && <span className="small warn"> · {state.message}</span>}</p>
-        {s.sync.enabled ? (
+        {state.status !== "off" && (
           <div className="row">
-            <button type="button" className="btn" onClick={() => void s.sync.syncNow()}>{t.syncNow}</button>
-            <button type="button" className="btn ghost" onClick={() => s.sync.disable()}>{t.syncOff}</button>
+            {state.status === "signedOut"
+              ? <a className="btn" href="/api/login">{t.signIn}</a>
+              : <button type="button" className="btn" onClick={() => void s.sync.syncNow()}>{t.syncNow}</button>}
+            {state.status !== "signedOut" && (
+              <button type="button" className="btn ghost" onClick={signOut}>{t.signOut}</button>
+            )}
           </div>
-        ) : (
-          <form className="stack" onSubmit={(e) => { e.preventDefault(); s.sync.configure(url, token); void s.sync.syncNow(); }}>
-            <label>{t.syncUrl}<input type="url" required value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…" /></label>
-            <label>{t.syncToken}<input type="password" required minLength={16} value={token} onChange={(e) => setToken(e.target.value)} autoComplete="off" /></label>
-            <button type="submit" className="btn">{t.syncSave}</button>
-          </form>
         )}
+        {state.status !== "off" && <p className="small muted">{t.signOutHelp}</p>}
       </section>
 
       <section>

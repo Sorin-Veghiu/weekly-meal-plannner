@@ -1,10 +1,5 @@
 node_modules/
 dist/
 dev-dist/
-.venv/
-__pycache__/
-*.pyc
-.pytest_cache/
-data/
-*.db
-.env
+.wrangler/
+.dev.vars

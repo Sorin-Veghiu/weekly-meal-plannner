@@ -1,0 +1,79 @@
+import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
+import { secureHeaders } from "hono/secure-headers";
+import { LIMITS, type MeResponse, type SyncResponse, type WireDocument } from "../../../shared/contract";
+import type { Authenticator, StoredDocument, User } from "../ports";
+import { ServiceError } from "../ports";
+import type { SyncService } from "../services/SyncService";
+import { syncRequestSchema } from "./schemas";
+
+export interface AppDeps {
+  /** a function, so configuration errors surface as a clean 503 per request instead of crashing at startup */
+  authenticator: () => Authenticator;
+  sync: SyncService;
+  clock: { now(): number };
+}
+
+type Vars = { user: User; email: string };
+
+const toWire = (d: StoredDocument): WireDocument => ({ kind: d.kind, key: d.key, data: d.data, updated_at: d.updatedAt });
+
+export function createApp(deps: AppDeps) {
+  const app = new Hono<{ Variables: Vars }>();
+
+  app.use("*", secureHeaders());
+  app.use("*", async (c, next) => {
+    await next();
+    c.header("Cache-Control", "no-store");
+  });
+
+  // A browser sends the Access cookie automatically, so refuse state-changing requests that did not come from our own pages.
+  app.use("/api/*", async (c, next) => {
+    if (c.req.method !== "GET" && c.req.method !== "HEAD") {
+      const origin = c.req.header("Origin");
+      if (origin && origin !== new URL(c.req.url).origin) throw new ServiceError(403, "bad_origin");
+      if (!c.req.header("Content-Type")?.startsWith("application/json")) throw new ServiceError(400, "json_required");
+    }
+    await next();
+  });
+  app.use("/api/*", bodyLimit({ maxSize: LIMITS.maxBodyBytes, onError: (c) => c.json({ error: "body_too_large" }, 413) }));
+
+  app.get("/api/health", (c) => c.json({ status: "ok" }));
+
+  // everything below needs a verified identity
+  app.use("/api/*", async (c, next) => {
+    if (c.req.path === "/api/health") return next();
+    const identity = await deps.authenticator().authenticate(c.req.raw);
+    if (!identity) throw new ServiceError(401, "unauthorized");
+    c.set("email", identity.email);
+    c.set("user", await deps.sync.userFor(identity));
+    return next();
+  });
+
+  // Opening this address in the browser makes Access show its login page (the app's cached pages never reach the network),
+  // and afterwards sends the person back to the app.
+  app.get("/api/login", (c) => c.redirect("/", 302));
+
+  app.get("/api/me", (c) => c.json({ email: c.get("email") } satisfies MeResponse));
+
+  app.get("/api/documents", async (c) => c.json((await deps.sync.list(c.get("user"))).map(toWire)));
+
+  app.post("/api/sync", async (c) => {
+    let body: unknown;
+    try { body = await c.req.json(); } catch { throw new ServiceError(400, "invalid_json"); }
+    const parsed = syncRequestSchema.safeParse(body);
+    if (!parsed.success) throw new ServiceError(400, "invalid_request", parsed.error.issues[0]?.message);
+    const incoming: StoredDocument[] = parsed.data.documents.map((d) => ({ kind: d.kind, key: d.key, data: d.data, updatedAt: d.updated_at }));
+    const { accepted, documents } = await deps.sync.sync(c.get("user"), incoming);
+    return c.json({ documents: documents.map(toWire), accepted, server_time: deps.clock.now() } satisfies SyncResponse);
+  });
+
+  app.notFound((c) => c.json({ error: "not_found" }, 404));
+  app.onError((err, c) => {
+    if (err instanceof ServiceError) return c.json({ error: err.code }, err.status);
+    console.error("unhandled", err);
+    return c.json({ error: "internal" }, 500);
+  });
+
+  return app;
+}
