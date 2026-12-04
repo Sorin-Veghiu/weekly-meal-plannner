@@ -81,6 +81,11 @@ export class MealPlan {
     return new MealPlan({ ...this.data, entries });
   }
 
+  /** The meals of another plan; this plan's shopping edits (ticks, extras, removals) stay as they are. */
+  withMealsOf(other: MealPlan): MealPlan {
+    return new MealPlan({ ...this.data, entries: other.data.entries.map((e) => (e ? { ...e } : null)) });
+  }
+
   withServings(slot: number, servings: number): MealPlan {
     const e = this.entry(slot);
     return e ? this.assign(slot, e.recipeId, servings) : this;

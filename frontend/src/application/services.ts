@@ -142,6 +142,18 @@ export class PlanService implements PlanReader {
   setServings(slot: number, servings: number): void { this.change((p) => p.withServings(slot, servings)); }
   clear(): void { this.change((p) => p.clear()); }
 
+  /** Is there already a plan in the week after this one? (the screen asks before replacing it) */
+  nextWeekHasMeals(): boolean { return (this.plans.find(this.selected.shift(1))?.filledCount ?? 0) > 0; }
+
+  /** Put this week's meals into next week and go there. Shopping ticks and edits of this week are not carried over. */
+  copyToNextWeek(): void {
+    const next = this.selected.shift(1);
+    const target = this.plans.find(next) ?? MealPlan.empty();
+    this.plans.save(next, target.withMealsOf(this.read(this.selected)));
+    this.selected = next;
+    this.notifier.notify();
+  }
+
   toggleChecked(key: string): void { this.change((p) => p.toggleChecked(key)); }
   clearChecked(): void { this.change((p) => p.clearChecked()); }
   addExtra(name: string, quantity: string): void { this.change((p) => p.addExtra({ id: this.newId(), name, quantity })); }
