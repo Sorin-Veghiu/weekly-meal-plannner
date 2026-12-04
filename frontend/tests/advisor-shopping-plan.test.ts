@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { DietaryAdvisor } from "../src/domain/DietaryAdvisor";
 import { GlossaryLinker } from "../src/domain/GlossaryLinker";
 import { MealPlan, slotOf } from "../src/domain/MealPlan";
+import { Week } from "../src/domain/Week";
 import { RecipeQuery } from "../src/domain/RecipeQuery";
 import { RecipeVariant } from "../src/domain/RecipeVariant";
 import { ShelfNameResolver } from "../src/domain/ShelfNameResolver";
@@ -117,5 +118,56 @@ describe("GlossaryLinker", () => {
     expect(legacy.entry(slotOf(2, 2))!.recipeId).toBe("r2");
     expect(legacy.entry(slotOf(0, 0))).toBeNull();
     expect(MealPlan.fromJSON(legacy.toJSON()).filledCount).toBe(2);
+  });
+});
+
+describe("Week", () => {
+  const d = (y: number, m: number, day: number) => new Date(y, m - 1, day);
+  it("follows ISO 8601 around the new year", () => {
+    expect(Week.of(d(2026, 12, 4)).key).toBe("2026-W49");
+    expect(Week.of(d(2026, 12, 31)).key).toBe("2026-W53");
+    expect(Week.of(d(2027, 1, 3)).key).toBe("2026-W53"); // a Sunday still belongs to the week it ends
+    expect(Week.of(d(2027, 1, 4)).key).toBe("2027-W01");
+    expect(Week.of(d(2024, 12, 30)).key).toBe("2025-W01");
+  });
+  it("starts on Monday and ends on Sunday", () => {
+    const w = Week.of(d(2026, 12, 4));
+    expect(w.day(0).getDay()).toBe(1);
+    expect(w.day(6).getDay()).toBe(0);
+    expect([w.day(0).getDate(), w.day(6).getDate()]).toEqual([30, 6]); // 30 Nov .. 6 Dec
+    expect(w.day(6).getMonth()).toBe(11);
+  });
+  it("steps across year ends and parses its own keys", () => {
+    expect(Week.parse("2026-W53")!.shift(1).key).toBe("2027-W01");
+    expect(Week.parse("2027-W01")!.shift(-1).key).toBe("2026-W53");
+    expect(Week.of(d(2026, 12, 4)).shift(0).equals(Week.parse("2026-W49")!)).toBe(true);
+    expect(Week.parse("2025-W53")).toBeNull(); // 2025 has 52 weeks
+    expect(Week.parse("junk")).toBeNull();
+  });
+});
+
+describe("MealPlan shopping edits", () => {
+  it("adds, removes, hides and overrides without touching the original", () => {
+    const p0 = MealPlan.empty();
+    const p1 = p0.addExtra({ id: "a", name: "  Milk ", quantity: "2 l" }).addExtra({ id: "b", name: "", quantity: "" }).hide("salt").withOverride("rice", " 1 kg ");
+    expect(p0.extras).toHaveLength(0);
+    expect(p1.extras).toEqual([{ id: "a", name: "Milk", quantity: "2 l" }]);
+    expect(p1.isHidden("salt")).toBe(true);
+    expect(p1.override("rice")).toBe("1 kg");
+    expect(p1.withOverride("rice", " ").override("rice")).toBeUndefined();
+    expect(p1.restoreHidden().hiddenCount).toBe(0);
+  });
+  it("forgets the tick of a removed extra, and keeps extras when the meals are cleared", () => {
+    const p = MealPlan.empty().addExtra({ id: "a", name: "Milk", quantity: "" }).toggleChecked("extra:a").assign(0, "r1", 2);
+    expect(p.removeExtra("a").isChecked("extra:a")).toBe(false);
+    const cleared = p.clear();
+    expect(cleared.filledCount).toBe(0);
+    expect(cleared.extras).toHaveLength(1);
+  });
+  it("round-trips through JSON and reads plans saved before these fields existed", () => {
+    const p = MealPlan.empty().addExtra({ id: "a", name: "Milk", quantity: "1" }).hide("x").withOverride("y", "z");
+    const back = MealPlan.fromJSON(p.toJSON());
+    expect(back.toJSON()).toEqual(p.toJSON());
+    expect(MealPlan.fromJSON({ entries: [], checked: {} }).extras).toEqual([]);
   });
 });

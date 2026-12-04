@@ -197,3 +197,14 @@ textarea.paste, .imp-card textarea { width: 100%; font-size: 16px; padding: 12px
 .imp-line .link { flex: none; }
 .imp-raw { margin: 0; overflow-wrap: anywhere; }
 .stack label input { font-weight: 400; color: var(--ink); }
+
+.weekbar { display: flex; align-items: center; gap: 8px; margin: 8px 0 12px; flex-wrap: wrap; }
+.weekbar .weeklabel { flex: 1; display: grid; text-align: center; min-width: 120px; }
+.weekbar .btn { min-width: 44px; min-height: 44px; }
+.addrow { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0 12px; }
+.addrow input, .editrow input { flex: 1 1 120px; min-height: 44px; padding: 8px 10px; border-radius: 10px; border: 2px solid var(--line); background: var(--bg); font-size: 16px; color: inherit; }
+.editrow, .itemtools { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0 8px 36px; }
+.itemtools .btn, .editrow .btn { min-height: 40px; font-size: 14px; }
+.shop li { flex-wrap: wrap; }
+.shop li .itemtools, .shop li .editrow { flex: 0 0 100%; margin: 0 0 4px 38px; }
+.shop li .itemtools .btn { flex: none; }

@@ -55,6 +55,7 @@ export async function compose(o: CompositionOptions): Promise<AppServices> {
   const planStore = new DocumentPlanStore(cache);
   const prefsStore = new DocumentPreferencesStore(cache);
 
+  const plan = new PlanService(planStore, notifier, clock);
   const resolver = new RecipeResolver(catalog);
   const renderer = new StepRenderer(catalog, o.methods ?? CookingMethodRegistry.withDefaults());
   const recipes = new RecipeService(catalog, variantRepo, prefsStore, resolver, renderer, new DietaryAdvisor(catalog), new RecipeQuery(catalog));
@@ -64,8 +65,8 @@ export async function compose(o: CompositionOptions): Promise<AppServices> {
     notifier,
     recipes,
     variants: new VariantService(variantRepo, notifier),
-    plan: new PlanService(planStore, notifier),
-    shopping: new ShoppingService(planStore, recipes, catalog, new ShoppingListBuilder(catalog, new ShelfNameResolver(catalog))),
+    plan: plan,
+    shopping: new ShoppingService(plan, recipes, catalog, new ShoppingListBuilder(catalog, new ShelfNameResolver(catalog))),
     prefs: new PreferencesService(prefsStore, notifier),
     sync: new SyncService(cache, o.gateway ?? new HttpSyncGateway(), new DocumentSyncSettingsStore(cache), notifier, clock),
     backup: new BackupService(cache, notifier, clock),

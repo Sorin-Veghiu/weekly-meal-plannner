@@ -55,7 +55,7 @@ export function RecipeScreen({ id, slot, go }: { id: string; slot?: number; go: 
               options={recipe.side.options.map((o) => ({ value: o, label: o === NO_SIDE ? t.none : name(o) }))} /></div>
         )}
         {slot === undefined && (
-          <div><h4>{t.addToPlan}</h4>
+          <div><h4>{t.addToPlan} · {t.week} {s.plan.week().number}</h4>
             <div className="seg" role="group" aria-label={t.meal}>
               {t.meals.map((m, k) => (
                 <button key={k} type="button" aria-pressed={meal === k} className={meal === k ? "on" : ""} onClick={() => setMeal(k)}>{m}</button>

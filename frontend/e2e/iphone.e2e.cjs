@@ -93,6 +93,39 @@ const shots = process.argv[3];
   await page.waitForSelector(".prow");
   await shot("07-plan");
 
+  // calendar weeks: next week starts empty, this week keeps its plan
+  const weekLabel = async () => (await page.locator(".weeklabel strong").textContent()).trim();
+  const thisWeek = await weekLabel();
+  assert.match(thisWeek, /this week/);
+  await page.getByRole("button", { name: "Next week" }).click();
+  assert.doesNotMatch(await weekLabel(), /this week/);
+  assert.equal(await page.locator(".prow-extra").count(), 0, "next week is empty");
+  await shot("07b-next-week");
+  await page.getByRole("button", { name: "This week", exact: true }).click();
+  assert.equal(await weekLabel(), thisWeek);
+  assert.equal(await page.locator(".prow-extra").count(), 1, "this week keeps its plan");
+
+  // shopping list editing: add an item, change a quantity, remove one, restore it
+  await page.goto(base + "/#/shop");
+  await page.waitForSelector(".shop li");
+  const before = await page.locator(".shop li").count();
+  await page.getByLabel("Item", { exact: true }).fill("Birthday candles");
+  await page.getByLabel("Amount (optional)").fill("1 pack");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  assert.equal(await page.locator(".shop li").count(), before + 1);
+  await page.locator(".shop li", { hasText: "Birthday candles" }).waitFor();
+  await page.getByRole("button", { name: "Change amount" }).first().click();
+  await page.getByLabel("Change amount").fill("a lot");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.locator(".shop li", { hasText: "a lot" }).waitFor();
+  await page.getByRole("button", { name: "Remove" }).first().click();
+  assert.equal(await page.locator(".shop li").count(), before, "one removed");
+  await shot("06b-shopping-edited");
+  await page.getByRole("button", { name: "Put removed items back" }).click();
+  assert.equal(await page.locator(".shop li").count(), before + 1);
+  await page.goto(base + "/#/plan");
+  await page.waitForSelector(".prow");
+
   // persistence across reload
   await page.reload();
   await page.waitForSelector(".prow");

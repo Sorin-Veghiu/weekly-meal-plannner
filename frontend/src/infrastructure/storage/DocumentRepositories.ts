@@ -1,4 +1,5 @@
 import type { PlanStore, PreferencesStore, SyncSettingsStore, UserRecipeStore, VariantRepository } from "../../application/ports";
+import type { Week } from "../../domain/Week";
 import type { UserRecipeDoc } from "../../domain/UserRecipe";
 import { MealPlan, type MealPlanData } from "../../domain/MealPlan";
 import { EMPTY_SYNC, Preferences, type PreferencesData, type SyncSettings } from "../../domain/Preferences";
@@ -16,8 +17,15 @@ export class DocumentVariantRepository implements VariantRepository {
 
 export class DocumentPlanStore implements PlanStore {
   constructor(private readonly cache: DocumentCache) {}
-  get(): MealPlan { return MealPlan.fromJSON(this.cache.get("plan", "week")?.data as MealPlanData | undefined); }
-  save(p: MealPlan): void { this.cache.put("plan", "week", p.toJSON()); }
+  find(week: Week): MealPlan | null {
+    const d = this.cache.get("plan", `w${week.key}`);
+    return d ? MealPlan.fromJSON(d.data as MealPlanData) : null;
+  }
+  legacy(): MealPlan | null {
+    const d = this.cache.get("plan", "week");
+    return d ? MealPlan.fromJSON(d.data as MealPlanData) : null;
+  }
+  save(week: Week, p: MealPlan): void { this.cache.put("plan", `w${week.key}`, p.toJSON()); }
 }
 
 export class DocumentPreferencesStore implements PreferencesStore {

@@ -113,3 +113,23 @@ export function Toast({ message }: { message: string }) {
 }
 
 export const pick = (l: Localized, lang: "ro" | "en") => l[lang];
+
+/** "‹  Week 49 · 1–7 Dec  ›" with a shortcut back to the current week. */
+export function WeekBar() {
+  const s = useServices();
+  const { lang, t } = useLang();
+  const w = s.plan.week();
+  const fmt = new Intl.DateTimeFormat(lang, { day: "numeric", month: "short" });
+  const range = `${fmt.format(w.day(0))} – ${fmt.format(w.day(6))}`;
+  return (
+    <div className="weekbar" role="group" aria-label={t.week}>
+      <button type="button" className="btn ghost" aria-label={t.prevWeek} onClick={() => s.plan.shift(-1)}>‹</button>
+      <div className="weeklabel">
+        <strong>{t.week} {w.number}{s.plan.isThisWeek() ? ` · ${t.thisWeekTag}` : ""}</strong>
+        <span className="small muted">{range}</span>
+      </div>
+      <button type="button" className="btn ghost" aria-label={t.nextWeek} onClick={() => s.plan.shift(1)}>›</button>
+      {!s.plan.isThisWeek() && <button type="button" className="btn" onClick={() => s.plan.goToThisWeek()}>{t.thisWeekBtn}</button>}
+    </div>
+  );
+}

@@ -1,7 +1,7 @@
 import { MEALS, slotOf } from "../../domain/MealPlan";
 import { MAX_SERVINGS, MIN_SERVINGS } from "../../domain/RecipeResolver";
 import { useLang, useServices } from "../AppContext";
-import { Stepper, Toast } from "../components/common";
+import { Stepper, Toast, WeekBar } from "../components/common";
 import { useToast, type Route } from "../hooks";
 
 export function PlanScreen({ go }: { go: (r: Route) => void }) {
@@ -12,18 +12,19 @@ export function PlanScreen({ go }: { go: (r: Route) => void }) {
   const defaultServings = s.prefs.get().defaultServings;
 
   const copy = async () => {
-    const text = plan.entries.map((e, i) => (e ? `${t.days[Math.floor(i / MEALS.length)]} · ${t.meals[i % MEALS.length]}: ${s.catalog.recipe(e.recipeId).title[lang]} (${e.servings})` : null))
+    const text = plan.entries.map((e, i) => (e ? `${t.days[Math.floor(i / MEALS.length)]} ${s.plan.week().day(Math.floor(i / MEALS.length)).getDate()} · ${t.meals[i % MEALS.length]}: ${s.catalog.recipe(e.recipeId).title[lang]} (${e.servings})` : null))
       .filter(Boolean).join("\n");
     try { await navigator.clipboard.writeText(text); showToast(t.copied); } catch { showToast("✕"); }
   };
 
   return (
     <>
+      <WeekBar />
       {plan.filledCount === 0 && <p className="note">{t.planEmpty}</p>}
       <div className="plan">
         {t.days.map((d, di) => (
           <section className="pday" key={di} aria-label={d}>
-            <h3 className="day">{d}</h3>
+            <h3 className="day">{d} <span className="muted small">{s.plan.week().day(di).getDate()}</span></h3>
             {t.meals.map((mealName, mi) => {
               const i = slotOf(di, mi);
               const e = plan.entry(i);
