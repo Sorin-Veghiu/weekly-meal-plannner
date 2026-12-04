@@ -1,6 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "weekly-meal-planner",
+  // Must match the Worker's name in Cloudflare (Workers & Pages), or the build is rejected.
+  "name": "weekly-meal-plannner",
   "main": "src/index.ts",
   "compatibility_date": "2026-06-01",
 
@@ -11,13 +12,12 @@
     "run_worker_first": ["/api/*"]
   },
 
-  // The per-user database. Replace database_id with the ID shown in the Cloudflare dashboard
-  // (Storage & Databases -> D1 -> weekly-meal-planner). It is an identifier, not a secret.
+  // The per-user database (Storage & Databases -> D1 -> weekly-meal-planner). The ID is an identifier, not a secret.
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "weekly-meal-planner",
-      "database_id": "REPLACE_WITH_D1_DATABASE_ID",
+      "database_id": "d07227e8-afee-4548-8891-0500a75e8d70",
       "migrations_dir": "migrations"
     }
   ],

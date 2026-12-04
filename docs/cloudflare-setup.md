@@ -23,8 +23,8 @@ You need the Cloudflare account with this GitHub repository connected as a **Wor
 Create → Import a repository). If you made a *Pages* project instead, create a Worker project: this setup uses
 Workers with static files, not Pages.
 
-The Worker's name in Cloudflare must be **`weekly-meal-planner`** (the `name` in `worker/wrangler.jsonc`).
-If the build says the name does not match, rename the Worker in Cloudflare or change the name in that file.
+The Worker's name in Cloudflare must be the same as the `name` in `worker/wrangler.jsonc` (currently
+`weekly-meal-plannner`, matching the repository). If the build says the names do not match, change the file.
 
 ## 1. Build settings (Worker → Settings → Builds)
 
@@ -38,9 +38,9 @@ The deploy command first applies the database migrations, then publishes. Re-run
 
 ## 2. Create the database
 
-Storage & Databases → **D1 SQL database** → Create → name it `weekly-meal-planner`.
-Copy its **Database ID** and paste it into `worker/wrangler.jsonc` instead of `REPLACE_WITH_D1_DATABASE_ID`
-(you can edit the file in GitHub's web editor and commit to `main`). The ID is not a secret.
+Create a D1 database named `weekly-meal-planner` (Storage & Databases → D1) and put its **Database ID** in
+`worker/wrangler.jsonc`. This is already done for the current account. The ID is not a secret. Do not create the
+tables by hand: the deploy command applies the migration.
 
 ## 3. Create the login (Cloudflare Access)
 
