@@ -2,6 +2,9 @@ import type { Lang, Localized } from "./Localized";
 import type { GlossarySeed, ItemSeed, SeedBundle, SideDishSeed, DietarySeed } from "./SeedTypes";
 import { Recipe } from "./Recipe";
 import type { UserRecipeDoc, UserRecipeSource } from "./UserRecipe";
+import type { ItemDoc, ItemDocSource } from "./ItemDoc";
+
+const NO_DOCS: ReadonlyMap<string, ItemDoc> = new Map();
 
 interface UserView {
   source: readonly UserRecipeDoc[];
@@ -19,7 +22,10 @@ export class Catalog {
   private view: UserView = { source: [], recipes: [], items: {} };
   private readonly recipeCache = new WeakMap<object, Recipe>();
 
-  constructor(private readonly seed: SeedBundle, private readonly user?: UserRecipeSource) {
+  private merged = new Map<string, ItemSeed>();
+  private mergedFor: { docs: ReadonlyMap<string, ItemDoc>; view: UserView } | null = null;
+
+  constructor(private readonly seed: SeedBundle, private readonly user?: UserRecipeSource, private readonly edits?: ItemDocSource) {
     this.seedRecipes = seed.recipes.map((r) => new Recipe(r));
     this.seedIndex = new Map(this.seedRecipes.map((r) => [r.id, r]));
   }
@@ -54,19 +60,44 @@ export class Catalog {
     return this.seedIndex.has(id) || this.userView().recipes.some((x) => x.id === id);
   }
 
+  private docs(): ReadonlyMap<string, ItemDoc> { return this.edits?.all() ?? NO_DOCS; }
+
+  private base(id: string): ItemSeed | undefined {
+    return this.seed.items[id] ?? this.userView().items[id] ?? this.docs().get(id)?.created;
+  }
+
+  /** The ingredient as it is now: as built (or as first pasted), with the person's changes laid over it. */
   item(id: string): ItemSeed {
-    const i = this.seed.items[id] ?? this.userView().items[id];
-    if (!i) throw new Error(`Unknown item ${id}`);
-    return i;
+    const docs = this.docs(), view = this.userView();
+    if (this.mergedFor?.docs !== docs || this.mergedFor.view !== view) { this.merged = new Map(); this.mergedFor = { docs, view }; }
+    const hit = this.merged.get(id);
+    if (hit) return hit;
+    const base = this.base(id);
+    if (!base) throw new Error(`Unknown item ${id}`);
+    const patch = docs.get(id)?.patch;
+    const out = patch ? { ...base, ...patch } : base;
+    this.merged.set(id, out);
+    return out;
   }
 
-  hasItem(id: string): boolean {
-    return id in this.seed.items || id in this.userView().items;
-  }
+  /** Known by id, including ones the person has since deleted (an old plan may still mention them). */
+  hasItem(id: string): boolean { return this.base(id) !== undefined; }
 
-  /** Every ingredient the app knows, built-in first. */
+  /** Is this one of the ingredients the app was built with? */
+  isBuiltIn(id: string): boolean { return id in this.seed.items; }
+
+  /** Every ingredient on offer: built-in, pasted-in and added by hand, minus the deleted ones. */
   get itemIds(): string[] {
-    return [...Object.keys(this.seed.items), ...Object.keys(this.userView().items)];
+    const docs = this.docs();
+    const ids = new Set([...Object.keys(this.seed.items), ...Object.keys(this.userView().items), ...[...docs].filter(([, d]) => d.created).map(([id]) => id)]);
+    return [...ids].filter((id) => !docs.get(id)?.deleted);
+  }
+
+  /** The recipes that use this ingredient anywhere: as an ingredient, an alternative, a protein or a side. */
+  usage(id: string): Recipe[] {
+    return this.recipes.filter((r) =>
+      r.slots.some((sl) => sl.options.some((o) => o.itemId === id)) ||
+      (r.protein?.options.includes(id) ?? false) || (r.side?.options.includes(id) ?? false));
   }
 
   itemName(id: string, lang: Lang): string {

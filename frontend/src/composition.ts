@@ -4,7 +4,7 @@
  */
 import { ChangeNotifier } from "./application/ChangeNotifier";
 import { type Clock, type NutritionGateway, type PersistentDocumentStore, type SpaceGateway, type SyncGateway, systemClock } from "./application/ports";
-import { NutritionService, PlanService, SpaceService, PreferencesService, RecipeService, ShoppingService, UserRecipeService, VariantService } from "./application/services";
+import { IngredientService, NutritionService, PlanService, SpaceService, PreferencesService, RecipeService, ShoppingService, UserRecipeService, VariantService } from "./application/services";
 import { BackupService, SyncService } from "./application/SyncService";
 import { Catalog } from "./domain/Catalog";
 import { CookingMethodRegistry } from "./domain/cooking/CookingMethodRegistry";
@@ -23,7 +23,7 @@ import { HttpSpaceGateway } from "./infrastructure/http/HttpSpaceGateway";
 import { HttpNutritionGateway } from "./infrastructure/http/HttpNutritionGateway";
 import { HttpSyncGateway } from "./infrastructure/http/HttpSyncGateway";
 import { DocumentCache } from "./infrastructure/storage/DocumentCache";
-import { DocumentPlanStore, DocumentPreferencesStore, DocumentSyncSettingsStore, DocumentUserRecipeStore, DocumentVariantRepository } from "./infrastructure/storage/DocumentRepositories";
+import { DocumentItemStore, DocumentPlanStore, DocumentPreferencesStore, DocumentSyncSettingsStore, DocumentUserRecipeStore, DocumentVariantRepository } from "./infrastructure/storage/DocumentRepositories";
 
 export interface AppServices {
   catalog: Catalog;
@@ -39,6 +39,7 @@ export interface AppServices {
   userRecipes: UserRecipeService;
   nutrition: NutritionService;
   space: SpaceService;
+  ingredients: IngredientService;
 }
 
 export interface CompositionOptions {
@@ -56,7 +57,8 @@ export async function compose(o: CompositionOptions): Promise<AppServices> {
   const notifier = new ChangeNotifier();
   const cache = await DocumentCache.open(o.store, clock);
   const userRecipeStore = new DocumentUserRecipeStore(cache);
-  const catalog = new Catalog(o.seed, userRecipeStore);
+  const itemStore = new DocumentItemStore(cache);
+  const catalog = new Catalog(o.seed, userRecipeStore, itemStore);
 
   const variantRepo = new DocumentVariantRepository(cache);
   const planStore = new DocumentPlanStore(cache);
@@ -82,6 +84,7 @@ export async function compose(o: CompositionOptions): Promise<AppServices> {
     glossary: new GlossaryLinker(catalog.glossary),
     userRecipes: new UserRecipeService(userRecipeStore, new UserRecipeBuilder(catalog, new RecipeTextParser()), notifier),
     nutrition: new NutritionService(o.nutritionGateway ?? new HttpNutritionGateway()),
-    space: new SpaceService(o.spaceGateway ?? new HttpSpaceGateway(), () => sync.syncNow())
+    space: new SpaceService(o.spaceGateway ?? new HttpSpaceGateway(), () => sync.syncNow()),
+    ingredients: new IngredientService(catalog, itemStore, notifier)
   };
 }

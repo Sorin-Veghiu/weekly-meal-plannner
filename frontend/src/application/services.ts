@@ -1,6 +1,8 @@
 import type { Catalog } from "../domain/Catalog";
 import type { DietaryAdvisor, DietaryObservation } from "../domain/DietaryAdvisor";
-import type { Lang } from "../domain/Localized";
+import type { Lang, Localized } from "../domain/Localized";
+import type { ItemPatch } from "../domain/ItemDoc";
+import type { Aisle, ItemSeed } from "../domain/SeedTypes";
 import { MealPlan } from "../domain/MealPlan";
 import type { Preferences } from "../domain/Preferences";
 import type { RecipeFilter, RecipeMatch, RecipeQuery } from "../domain/RecipeQuery";
@@ -13,7 +15,7 @@ import type { ChangeNotifier } from "./ChangeNotifier";
 import { Week } from "../domain/Week";
 import type { KcalEstimator } from "../domain/KcalEstimator";
 import type { Unit } from "../domain/Quantity";
-import type { Clock, NutritionGateway, NutritionHit, SpaceGateway, SpaceInfo, PlanReader, PlanStore, PreferencesStore, UserRecipeStore, VariantReader, VariantRepository } from "./ports";
+import type { Clock, NutritionGateway, NutritionHit, SpaceGateway, SpaceInfo, ItemStore, PlanReader, PlanStore, PreferencesStore, UserRecipeStore, VariantReader, VariantRepository } from "./ports";
 import type { RecipeDraft, UserRecipeBuilder } from "../domain/UserRecipeBuilder";
 
 /** Read side for recipes: browsing, searching, opening one with your edits applied. */
@@ -249,6 +251,109 @@ export class UserRecipeService {
     if (!doc) return;
     this.store.save({ ...doc, deleted: true });
     this.notifier.notify();
+  }
+}
+
+export type IngredientErrorCode = "empty_name" | "duplicate_name" | "in_use" | "unknown";
+export class IngredientError extends Error {
+  constructor(readonly code: IngredientErrorCode) { super(code); }
+}
+
+export interface IngredientRow {
+  id: string;
+  name: Localized;
+  aisle: Aisle;
+  shelf: string;
+  kcal100?: number;
+  builtIn: boolean;
+  /** changed from how it was built */
+  edited: boolean;
+  /** titles of the recipes that use it */
+  usedIn: Localized[];
+}
+
+export interface IngredientInput { ro: string; en: string; aisle: Aisle; shelf: string; kcal100?: number }
+
+/** The list of ingredients: rename them (every recipe follows), add new ones, delete the ones no recipe uses. */
+export class IngredientService {
+  constructor(
+    private readonly catalog: Catalog,
+    private readonly store: ItemStore,
+    private readonly notifier: ChangeNotifier,
+    private readonly newId: () => string = () => `u-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
+  ) {}
+
+  list(): IngredientRow[] {
+    const docs = this.store.all();
+    return this.catalog.itemIds.map((id) => {
+      const i = this.catalog.item(id);
+      const patch = docs.get(id)?.patch;
+      return {
+        id, name: i.name, aisle: i.aisle, shelf: i.shelf, kcal100: i.kcal100,
+        builtIn: this.catalog.isBuiltIn(id), edited: !!patch && Object.keys(patch).length > 0,
+        usedIn: this.catalog.usage(id).map((r) => r.title)
+      };
+    });
+  }
+
+  /** Add an ingredient that future recipes can use. */
+  add(input: IngredientInput): string {
+    const v = this.validate(input, null);
+    const id = this.newId();
+    const created: ItemSeed = { name: v.name, aisle: input.aisle, shelf: input.shelf.trim().slice(0, 80) };
+    if (v.kcal100 !== undefined) created.kcal100 = v.kcal100;
+    this.store.save(id, { created });
+    this.notifier.notify();
+    return id;
+  }
+
+  /** Rename or re-describe an ingredient. Recipes refer to it by id, so they all show the new name at once. */
+  update(id: string, input: IngredientInput): void {
+    if (!this.catalog.hasItem(id)) throw new IngredientError("unknown");
+    const v = this.validate(input, id);
+    const doc = this.store.all().get(id);
+    const shelf = input.shelf.trim().slice(0, 80);
+    if (doc?.created) {
+      const created: ItemSeed = { ...doc.created, name: v.name, aisle: input.aisle, shelf };
+      if (v.kcal100 !== undefined) created.kcal100 = v.kcal100; else delete created.kcal100;
+      this.store.save(id, { ...doc, created });
+    } else {
+      const patch: ItemPatch = { name: v.name, aisle: input.aisle, shelf };
+      if (v.kcal100 !== undefined) patch.kcal100 = v.kcal100;
+      this.store.save(id, { ...doc, patch });
+    }
+    this.notifier.notify();
+  }
+
+  /** Back to the name and details the ingredient was built with. */
+  reset(id: string): void {
+    const doc = this.store.all().get(id);
+    if (!doc?.patch) return;
+    this.store.save(id, { ...doc, patch: {} });
+    this.notifier.notify();
+  }
+
+  /** Only an ingredient no recipe uses can go. */
+  remove(id: string): void {
+    if (!this.catalog.hasItem(id)) throw new IngredientError("unknown");
+    if (this.catalog.usage(id).length > 0) throw new IngredientError("in_use");
+    this.store.save(id, { ...this.store.all().get(id), deleted: true });
+    this.notifier.notify();
+  }
+
+  private validate(input: IngredientInput, selfId: string | null): { name: Localized; kcal100?: number } {
+    const ro = input.ro.trim().slice(0, 80), en = input.en.trim().slice(0, 80);
+    if (!ro && !en) throw new IngredientError("empty_name");
+    // one language is enough: the other one reuses it
+    const name = { ro: ro || en, en: en || ro };
+    const norm = (x: string) => x.trim().toLowerCase();
+    for (const id of this.catalog.itemIds) {
+      if (id === selfId) continue;
+      const other = this.catalog.item(id).name;
+      if (norm(other.ro) === norm(name.ro) || norm(other.en) === norm(name.en)) throw new IngredientError("duplicate_name");
+    }
+    const k = input.kcal100;
+    return { name, kcal100: k !== undefined && Number.isFinite(k) && k >= 0 && k <= 900 ? Math.round(k) : undefined };
   }
 }
 

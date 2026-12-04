@@ -219,3 +219,9 @@ textarea.paste, .imp-card textarea { width: 100%; font-size: 16px; padding: 12px
 .people { list-style: none; padding: 0; margin: 6px 0 10px; display: grid; gap: 6px; }
 .people li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; word-break: break-all; }
 .notice { background: var(--card); border-radius: 14px; padding: 4px 12px 12px; margin: 8px 0; }
+
+.ing-list { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 6px; }
+.ing-row { display: flex; flex-direction: column; gap: 2px; width: 100%; text-align: left; min-height: 48px; padding: 8px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: inherit; font: inherit; }
+.ing-edit { display: grid; gap: 8px; padding: 10px 4px 14px; }
+.ing-edit label { display: grid; gap: 4px; font-size: 14px; }
+.ing-edit input, .ing-edit select { min-height: 44px; padding: 8px 10px; border-radius: 10px; border: 2px solid var(--line); background: var(--bg); font-size: 16px; color: inherit; }

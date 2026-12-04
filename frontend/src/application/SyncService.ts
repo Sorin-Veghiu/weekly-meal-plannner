@@ -118,7 +118,7 @@ export class BackupService {
       throw new Error("Not a Weekly Meal Planner backup file");
     }
     const valid = parsed.documents.filter((d) =>
-      ["variant", "plan", "prefs", "recipe"].includes(d.kind) && typeof d.key === "string" && typeof d.updatedAt === "number");
+      ["variant", "plan", "prefs", "recipe", "item"].includes(d.kind) && typeof d.key === "string" && typeof d.updatedAt === "number");
     await this.docs.replaceAll(valid);
     this.notifier.notify();
     return valid.length;

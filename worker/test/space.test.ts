@@ -25,6 +25,13 @@ describe("sharing: who can see what", () => {
     expect(await keys(t, ANA)).toEqual(["plan/w2026-W49", "plan/w2026-W50", "recipe/u-x", "variant/r1"]);
   });
 
+  it("shares ingredient changes too, so a rename reaches the other person", async () => {
+    const t = await joined();
+    const res = await t.call("/api/sync", { user: ANA, body: { documents: [doc("garlic", 10, { patch: { name: { ro: "usturoi nou", en: "new garlic" } } }, "item")] } });
+    expect(res.status).toBe(200);
+    expect(await keys(t, BOB)).toEqual(["item/garlic"]);
+  });
+
   it("keeps preferences private to each person", async () => {
     const t = await joined();
     await t.call("/api/sync", { user: ANA, body: { documents: [doc("user", 10, { lang: "ro" }, "prefs")] } });
