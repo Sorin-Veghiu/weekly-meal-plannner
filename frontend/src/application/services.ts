@@ -15,7 +15,7 @@ import type { ChangeNotifier } from "./ChangeNotifier";
 import { Week } from "../domain/Week";
 import type { KcalEstimator } from "../domain/KcalEstimator";
 import type { Unit } from "../domain/Quantity";
-import type { Clock, NutritionGateway, NutritionHit, SpaceGateway, SpaceInfo, ItemStore, VariantSource, PlanReader, PlanStore, PreferencesStore, UserRecipeStore, VariantReader, VariantRepository } from "./ports";
+import type { Clock, NutritionGateway, NutritionHit, SpaceGateway, SpaceInfo, BrowserPush, PushGateway, ItemStore, VariantSource, PlanReader, PlanStore, PreferencesStore, UserRecipeStore, VariantReader, VariantRepository } from "./ports";
 import type { RecipeDraft, UserRecipeBuilder } from "../domain/UserRecipeBuilder";
 
 /** Read side for recipes: browsing, searching, opening one with your edits applied. */
@@ -412,6 +412,38 @@ export class IngredientService {
       kcal100: k !== undefined && Number.isFinite(k) && k >= 0 && k <= 900 ? Math.round(k) : undefined,
       gramsPerPiece: g !== undefined && Number.isFinite(g) && g > 0 && g <= 5000 ? Math.round(g * 10) / 10 : undefined
     };
+  }
+}
+
+export type NotificationState = "unsupported" | "needs-install" | "blocked" | "off" | "on";
+
+/** Turning notifications on and off for this phone. */
+export class NotificationService {
+  constructor(private readonly browser: BrowserPush, private readonly server: PushGateway) {}
+
+  /** What the Settings screen shows. "on" needs both this phone and the server to agree. */
+  async state(): Promise<NotificationState> {
+    const support = this.browser.support();
+    if (support !== "ok") return support;
+    if (this.browser.permission() === "denied") return "blocked";
+    if (this.browser.permission() !== "granted" || !(await this.browser.current())) return "off";
+    return "on";
+  }
+
+  /** Call from a tap. Asks permission, subscribes this phone and tells the server. */
+  async enable(): Promise<NotificationState> {
+    if (this.browser.support() !== "ok") return this.state();
+    const permission = await this.browser.requestPermission();
+    if (permission !== "granted") return permission === "denied" ? "blocked" : "off";
+    const key = await this.server.publicKey();
+    await this.server.register(await this.browser.subscribe(key));
+    return "on";
+  }
+
+  async disable(): Promise<NotificationState> {
+    const endpoint = await this.browser.unsubscribe();
+    if (endpoint) await this.server.unregister(endpoint).catch(() => undefined);
+    return this.state();
   }
 }
 

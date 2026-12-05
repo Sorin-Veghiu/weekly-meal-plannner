@@ -1,18 +1,20 @@
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { secureHeaders } from "hono/secure-headers";
-import { LIMITS, type MeResponse, type NutritionSearchResponse, type SyncResponse, type WireDocument } from "../../../shared/contract";
+import { LIMITS, type MeResponse, type PushKeyResponse, type PushStatusResponse, type NutritionSearchResponse, type SyncResponse, type WireDocument } from "../../../shared/contract";
 import type { Authenticator, NutritionLookup, StoredDocument, User } from "../ports";
 import { ServiceError } from "../ports";
+import type { PushService } from "../services/PushService";
 import type { SpaceService } from "../services/SpaceService";
 import type { SyncService } from "../services/SyncService";
-import { emailSchema, nutritionQuerySchema, ownerEmailSchema, syncRequestSchema } from "./schemas";
+import { emailSchema, nutritionQuerySchema, ownerEmailSchema, pushEndpointSchema, pushSubscribeSchema, syncRequestSchema } from "./schemas";
 
 export interface AppDeps {
   /** a function, so configuration errors surface as a clean 503 per request instead of crashing at startup */
   authenticator: () => Authenticator;
   sync: SyncService;
   space: SpaceService;
+  push: PushService;
   nutrition: NutritionLookup;
   clock: { now(): number };
 }
@@ -78,6 +80,18 @@ export function createApp(deps: AppDeps) {
   app.post("/api/space/leave", async (c) => { await deps.space.leave(c.get("user")); return c.json(await deps.space.describe(c.get("user"))); });
   app.post("/api/space/remove", async (c) => { await deps.space.remove(c.get("user"), parse(emailSchema, await bodyOf(c)).email); return c.json(await deps.space.describe(c.get("user"))); });
 
+  app.get("/api/push", async (c) => c.json({ enabled: await deps.push.enabled(c.get("user")) } satisfies PushStatusResponse));
+  app.get("/api/push/key", async (c) => c.json({ publicKey: await deps.push.publicKey() } satisfies PushKeyResponse));
+  app.post("/api/push/subscribe", async (c) => {
+    const s = parse(pushSubscribeSchema, await bodyOf(c));
+    await deps.push.subscribe(c.get("user"), { endpoint: s.endpoint, p256dh: s.keys.p256dh, auth: s.keys.auth });
+    return c.json({ enabled: true } satisfies PushStatusResponse);
+  });
+  app.post("/api/push/unsubscribe", async (c) => {
+    await deps.push.unsubscribe(c.get("user"), parse(pushEndpointSchema, await bodyOf(c)).endpoint);
+    return c.json({ enabled: await deps.push.enabled(c.get("user")) } satisfies PushStatusResponse);
+  });
+
   app.get("/api/documents", async (c) => c.json((await deps.sync.list(c.get("user"))).map(toWire)));
 
   app.post("/api/sync", async (c) => {
@@ -86,7 +100,12 @@ export function createApp(deps: AppDeps) {
     const parsed = syncRequestSchema.safeParse(body);
     if (!parsed.success) throw new ServiceError(400, "invalid_request", parsed.error.issues[0]?.message);
     const incoming: StoredDocument[] = parsed.data.documents.map((d) => ({ kind: d.kind, key: d.key, data: d.data, updatedAt: d.updated_at }));
-    const { accepted, documents } = await deps.sync.sync(c.get("user"), incoming);
+    const { accepted, documents, shared } = await deps.sync.sync(c.get("user"), incoming);
+    if (shared) {
+      // tell the others after answering, so a slow push service never slows down a save
+      const job = deps.push.notifySpaceChange(c.get("user"), shared);
+      try { c.executionCtx.waitUntil(job); } catch { void job; }
+    }
     return c.json({ documents: documents.map(toWire), accepted, server_time: deps.clock.now() } satisfies SyncResponse);
   });
 
