@@ -4,7 +4,7 @@
  */
 import { ChangeNotifier } from "./application/ChangeNotifier";
 import { type BrowserPush, type Clock, type NutritionGateway, type PersistentDocumentStore, type PushGateway, type SpaceGateway, type SyncGateway, systemClock } from "./application/ports";
-import { IngredientService, NotificationService, NutritionService, PlanService, SpaceService, PreferencesService, RecipeService, ShoppingService, UserRecipeService, VariantService } from "./application/services";
+import { CookService, IngredientService, NotificationService, NutritionService, PlanService, SpaceService, PreferencesService, RecipeService, ShoppingService, UserRecipeService, VariantService } from "./application/services";
 import { ActivityService } from "./application/ActivityService";
 import { ChangeDescriber } from "./application/ChangeDescriber";
 import { BackupService, SyncService } from "./application/SyncService";
@@ -46,6 +46,7 @@ export interface AppServices {
   notifications: NotificationService;
   ingredients: IngredientService;
   activity: ActivityService;
+  cook: CookService;
 }
 
 export interface CompositionOptions {
@@ -96,6 +97,7 @@ export async function compose(o: CompositionOptions): Promise<AppServices> {
     space: new SpaceService(o.spaceGateway ?? new HttpSpaceGateway(), () => sync.syncNow()),
     notifications: new NotificationService(o.browserPush ?? new BrowserPushClient(), o.pushGateway ?? new HttpPushGateway()),
     activity,
+    cook: new CookService(new DocumentLocalSlots(cache), notifier, clock),
     ingredients: new IngredientService(catalog, itemStore, notifier, variantRepo, userRecipeStore)
   };
 }

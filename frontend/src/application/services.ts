@@ -15,7 +15,8 @@ import type { ChangeNotifier } from "./ChangeNotifier";
 import { Week } from "../domain/Week";
 import type { KcalEstimator } from "../domain/KcalEstimator";
 import type { Unit } from "../domain/Quantity";
-import type { Clock, NutritionGateway, NutritionHit, SpaceGateway, SpaceInfo, BrowserPush, PushGateway, ItemStore, VariantSource, PlanReader, PlanStore, PreferencesStore, UserRecipeStore, VariantReader, VariantRepository } from "./ports";
+import { CookSession, type CookData } from "../domain/CookSession";
+import type { Clock, LocalSlots, NutritionGateway, NutritionHit, SpaceGateway, SpaceInfo, BrowserPush, PushGateway, ItemStore, VariantSource, PlanReader, PlanStore, PreferencesStore, UserRecipeStore, VariantReader, VariantRepository } from "./ports";
 import type { RecipeDraft, UserRecipeBuilder } from "../domain/UserRecipeBuilder";
 
 /** Read side for recipes: browsing, searching, opening one with your edits applied. */
@@ -479,5 +480,27 @@ export class SpaceService {
     const info = await p;
     await this.afterChange();
     return info;
+  }
+}
+
+/** Cooking progress (done steps, running timers) for a recipe, kept on this device so it survives closing the app. */
+export class CookService {
+  constructor(private readonly slots: LocalSlots, private readonly notifier: ChangeNotifier, private readonly clock: Clock) {}
+
+  private key(recipeId: string): string { return `cook-${recipeId}`; }
+
+  session(recipeId: string): CookSession {
+    return CookSession.fromJSON(this.slots.read(this.key(recipeId)) as Partial<CookData> | undefined, this.clock.now());
+  }
+
+  update(recipeId: string, fn: (s: CookSession, now: number) => CookSession): void {
+    this.slots.write(this.key(recipeId), fn(this.session(recipeId), this.clock.now()).toJSON());
+    this.notifier.notify();
+  }
+
+  /** Forget this cook (done, or starting over). */
+  restart(recipeId: string): void {
+    this.slots.write(this.key(recipeId), CookSession.fresh(this.clock.now()).toJSON());
+    this.notifier.notify();
   }
 }
