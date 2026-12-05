@@ -440,6 +440,14 @@ export class NotificationService {
     return "on";
   }
 
+  /** Sends a test message to this person's phones. Re-registers this phone first so the server surely knows it. */
+  async test(): Promise<"sent" | "failed" | "none"> {
+    if (await this.browser.current()) await this.server.register(await this.browser.subscribe(await this.server.publicKey()));
+    const results = await this.server.sendTest();
+    if (!results.length) return "none";
+    return results.some((r) => r.outcome === "sent") ? "sent" : "failed";
+  }
+
   async disable(): Promise<NotificationState> {
     const endpoint = await this.browser.unsubscribe();
     if (endpoint) await this.server.unregister(endpoint).catch(() => undefined);

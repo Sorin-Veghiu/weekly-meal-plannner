@@ -67,10 +67,21 @@ describe("telling the other person about a change", () => {
     for (let i = 0; i < 3; i++) await t.call("/api/sync", { user: ANA, body: { documents: [doc("w2026-W50", 10 + i, { v: i }, "plan")] } });
     await settle();
     expect(t.pushSender.sent).toHaveLength(1);
-    t.clock.t += 11 * 60_000;
+    t.clock.t += 16_000;
     await t.call("/api/sync", { user: ANA, body: { documents: [doc("w2026-W50", 99, { v: 9 }, "plan")] } });
     await settle();
     expect(t.pushSender.sent).toHaveLength(2);
+  });
+
+  it("sends a test message to the caller's own phones and records the answer", async () => {
+    const t = await pair();
+    await t.call("/api/push/subscribe", { user: BOB, body: PHONE(2) });
+    const res = await t.call("/api/push/test", { user: BOB, body: {} });
+    expect(res.status).toBe(200);
+    expect((await res.json()).results).toEqual([{ status: 201, outcome: "sent" }]);
+    expect(t.pushSender.sent[0]?.message.tag).toBe("test");
+    const row = await t.db.prepare("SELECT status, outcome FROM push_log").first();
+    expect(row).toMatchObject({ status: 201, outcome: "sent" });
   });
 
   it("stays quiet for private data, when nobody else is in the space, and for people who did not agree", async () => {

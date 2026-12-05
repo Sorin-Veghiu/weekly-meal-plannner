@@ -21,6 +21,7 @@ class FakeServer implements PushGateway {
   async register(s: { endpoint: string }) { if (this.fail) throw new OfflineError(); this.registered.push(s.endpoint); }
   async unregister(e: string) { this.registered = this.registered.filter((x) => x !== e); }
   async enabled() { return this.registered.length > 0; }
+  async sendTest() { return this.registered.map(() => ({ status: 201, outcome: "sent" })); }
 }
 
 describe("NotificationService", () => {
@@ -84,5 +85,18 @@ describe("HttpPushGateway", () => {
     await expect(new HttpPushGateway(reply(200, {}, "opaqueredirect")).enabled()).rejects.toBeInstanceOf(SignedOutError);
     await expect(new HttpPushGateway((async () => { throw new Error("net"); }) as typeof fetch).enabled()).rejects.toBeInstanceOf(OfflineError);
     await expect(new HttpPushGateway(reply(400, { error: "invalid_push_endpoint" })).register({ endpoint: "x", p256dh: "p", auth: "a" })).rejects.toThrow("push_400");
+  });
+});
+
+describe("test notification", () => {
+  it("re-registers this phone, then asks the server to send", async () => {
+    const server = new FakeServer(); const b = new FakeBrowser();
+    const n = new NotificationService(b, server);
+    await n.enable();
+    expect(await n.test()).toBe("sent");
+    server.sendTest = async () => [{ status: 403, outcome: "failed" }];
+    expect(await n.test()).toBe("failed");
+    server.sendTest = async () => [];
+    expect(await n.test()).toBe("none");
   });
 });

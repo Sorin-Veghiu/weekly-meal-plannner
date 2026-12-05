@@ -65,11 +65,14 @@ export interface PushRepository {
   /** Keeps the first key pair if two requests race. */
   saveVapid(publicKey: string, privateJwk: string, now: number): Promise<void>;
   /** True (and records it) when this sender has not caused a notification within `windowMs`. */
+  /** Keeps the answer of each send, so a failure can be seen later (newest 100 are kept). */
+  log(entry: { at: number; userId: string; host: string; status: number; outcome: string; detail: string }): Promise<void>;
   tryThrottle(senderId: string, now: number, windowMs: number): Promise<boolean>;
 }
 
 /** Sends one notification to one phone. */
-export interface PushSender { send(target: PushSubscriptionRow, message: PushMessage, nowMs: number): Promise<"sent" | "gone" | "failed">; }
+export interface PushReport { outcome: "sent" | "gone" | "failed"; status: number; detail: string; }
+export interface PushSender { send(target: PushSubscriptionRow, message: PushMessage, nowMs: number): Promise<PushReport>; }
 
 export interface PushMessage { title: string; body: string; url: string; tag: string; }
 

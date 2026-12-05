@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { secureHeaders } from "hono/secure-headers";
-import { LIMITS, type MeResponse, type PushKeyResponse, type PushStatusResponse, type NutritionSearchResponse, type SyncResponse, type WireDocument } from "../../../shared/contract";
+import { LIMITS, type MeResponse, type PushKeyResponse, type PushStatusResponse, type PushTestResponse, type NutritionSearchResponse, type SyncResponse, type WireDocument } from "../../../shared/contract";
 import type { Authenticator, NutritionLookup, StoredDocument, User } from "../ports";
 import { ServiceError } from "../ports";
 import type { PushService } from "../services/PushService";
@@ -87,6 +87,7 @@ export function createApp(deps: AppDeps) {
     await deps.push.subscribe(c.get("user"), { endpoint: s.endpoint, p256dh: s.keys.p256dh, auth: s.keys.auth });
     return c.json({ enabled: true } satisfies PushStatusResponse);
   });
+  app.post("/api/push/test", async (c) => c.json({ results: await deps.push.sendTest(c.get("user")) } satisfies PushTestResponse));
   app.post("/api/push/unsubscribe", async (c) => {
     await deps.push.unsubscribe(c.get("user"), parse(pushEndpointSchema, await bodyOf(c)).endpoint);
     return c.json({ enabled: await deps.push.enabled(c.get("user")) } satisfies PushStatusResponse);

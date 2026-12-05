@@ -26,7 +26,10 @@ export function App() {
     addEventListener("online", on);
     const vis = () => { if (document.visibilityState === "visible") void s.sync.syncNow(); };
     document.addEventListener("visibilitychange", vis);
-    return () => { removeEventListener("online", on); document.removeEventListener("visibilitychange", vis); };
+    // the service worker says so when a notification arrives while the app is open
+    const fromSw = (e: MessageEvent) => { if ((e.data as { type?: string } | null)?.type === "sync") void s.sync.syncNow(); };
+    navigator.serviceWorker?.addEventListener("message", fromSw);
+    return () => { removeEventListener("online", on); document.removeEventListener("visibilitychange", vis); navigator.serviceWorker?.removeEventListener("message", fromSw); };
   }, [s]);
 
   if (route.name === "cook") return <main className="cook-main"><CookScreen id={route.id} slot={route.slot} go={go} /></main>;

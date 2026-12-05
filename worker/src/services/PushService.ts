@@ -1,4 +1,4 @@
-import type { PushMessage, PushRepository, PushSender, SpaceRepository, User, UserRepository } from "../ports";
+import type { PushMessage, PushReport, PushSubscriptionRow, PushRepository, PushSender, SpaceRepository, User, UserRepository } from "../ports";
 import { ServiceError } from "../ports";
 
 export interface Clock { now(): number; }
@@ -28,8 +28,8 @@ export class PushService {
     private readonly repo: PushRepository,
     private readonly sender: PushSender & { publicKey(): Promise<string> },
     private readonly clock: Clock,
-    /** one message per burst of edits, not one per edit */
-    private readonly windowMs = 10 * 60_000
+    /** edits seconds apart are one message (the app saves 2 s after each edit); anything later is a new message */
+    private readonly windowMs = 15_000
   ) {}
 
   publicKey(): Promise<string> { return this.sender.publicKey(); }
@@ -43,6 +43,26 @@ export class PushService {
 
   async unsubscribe(user: User, endpoint: string): Promise<void> {
     await this.repo.remove(user.id, endpoint);
+  }
+
+  private async deliver(userId: string, sub: PushSubscriptionRow, message: PushMessage): Promise<PushReport> {
+    const now = this.clock.now();
+    const report = await this.sender.send(sub, message, now);
+    if (report.outcome === "gone") await this.repo.forget(sub.endpoint);
+    if (report.outcome !== "sent") console.error("push not delivered", report.status, report.detail);
+    await this.repo.log({ at: now, userId, host: new URL(sub.endpoint).hostname, ...report }).catch(() => undefined);
+    return report;
+  }
+
+  /** Send a test message to this person's own phones and say what each push service answered. */
+  async sendTest(user: User): Promise<{ status: number; outcome: string }[]> {
+    const lang = (await this.repo.languageOf(user.id)) === "en" ? "en" : "ro";
+    const message: PushMessage = {
+      title: TEXT[lang].title, url: "/#/", tag: "test",
+      body: lang === "en" ? "Test: notifications work on this phone." : "Test: notificările funcționează pe acest telefon."
+    };
+    const subs = await this.repo.forUser(user.id);
+    return Promise.all(subs.map(async (s) => { const r = await this.deliver(user.id, s, message); return { status: r.status, outcome: r.outcome }; }));
   }
 
   /** Tell the other people in the space that `sender` changed something. Never throws: a failed notification must not fail a save. */
@@ -68,10 +88,7 @@ export class PushService {
           url: plan ? "/#/plan" : "/#/",
           tag: "space-change"
         };
-        for (const s of subs) {
-          const outcome = await this.sender.send(s, message, this.clock.now());
-          if (outcome === "gone") await this.repo.forget(s.endpoint);
-        }
+        await Promise.all(subs.map((s) => this.deliver(person.id, s, message)));
       }
     } catch (e) {
       console.error("push failed", e);

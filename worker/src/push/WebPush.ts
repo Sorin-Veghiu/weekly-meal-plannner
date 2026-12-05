@@ -80,12 +80,15 @@ export async function vapidAuthorization(endpoint: string, subject: string, keys
 
 export type PushOutcome = "sent" | "gone" | "failed";
 
+/** What the push service answered: `status` is the HTTP status (0 = no answer), `detail` its short explanation. */
+export interface PushReport { outcome: PushOutcome; status: number; detail: string; }
+
 export interface PushTarget { endpoint: string; p256dh: string; auth: string; }
 
 /** Sends one message. "gone" means the subscription no longer exists and should be forgotten. */
 export async function sendWebPush(
   target: PushTarget, message: unknown, keys: VapidKeys, subject: string, nowMs: number, fetcher: typeof fetch = fetch
-): Promise<PushOutcome> {
+): Promise<PushReport> {
   try {
     const body = await encryptPayload(enc.encode(JSON.stringify(message)), target);
     const res = await fetcher(target.endpoint, {
@@ -95,13 +98,14 @@ export async function sendWebPush(
         "Content-Encoding": "aes128gcm",
         "Content-Type": "application/octet-stream",
         TTL: "86400",
-        Urgency: "normal"
+        Urgency: "high"
       },
       body
     });
-    if (res.status === 404 || res.status === 410) return "gone";
-    return res.ok ? "sent" : "failed";
-  } catch {
-    return "failed";
+    const detail = res.ok ? "" : (await res.text().catch(() => "")).slice(0, 200);
+    if (res.status === 404 || res.status === 410) return { outcome: "gone", status: res.status, detail };
+    return { outcome: res.ok ? "sent" : "failed", status: res.status, detail };
+  } catch (e) {
+    return { outcome: "failed", status: 0, detail: String(e instanceof Error ? e.message : e).slice(0, 200) };
   }
 }

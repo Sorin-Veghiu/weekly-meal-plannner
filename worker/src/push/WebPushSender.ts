@@ -1,5 +1,5 @@
 import type { PushMessage, PushRepository, PushSender, PushSubscriptionRow } from "../ports";
-import { generateVapidKeys, sendWebPush, type PushOutcome, type VapidKeys } from "./WebPush";
+import { generateVapidKeys, sendWebPush, type PushReport, type VapidKeys } from "./WebPush";
 
 /**
  * Sends real notifications. The server's VAPID key pair is made the first time it is needed and kept in the
@@ -25,7 +25,7 @@ export class WebPushSender implements PushSender {
 
   async publicKey(): Promise<string> { return (await this.load()).publicKey; }
 
-  async send(target: PushSubscriptionRow, message: PushMessage, nowMs: number): Promise<PushOutcome> {
+  async send(target: PushSubscriptionRow, message: PushMessage, nowMs: number): Promise<PushReport> {
     return sendWebPush(target, message, await this.load(), this.subject, nowMs, this.fetcher);
   }
 }

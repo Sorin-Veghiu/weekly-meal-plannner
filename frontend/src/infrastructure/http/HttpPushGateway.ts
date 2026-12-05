@@ -1,4 +1,4 @@
-import type { PushKeyResponse, PushStatusResponse } from "@shared/contract";
+import type { PushKeyResponse, PushStatusResponse, PushTestResponse } from "@shared/contract";
 import { OfflineError, SignedOutError, type PushGateway } from "../../application/ports";
 
 export class HttpPushGateway implements PushGateway {
@@ -6,6 +6,7 @@ export class HttpPushGateway implements PushGateway {
 
   async publicKey(): Promise<string> { return ((await this.call("/api/push/key")) as PushKeyResponse).publicKey; }
   async enabled(): Promise<boolean> { return ((await this.call("/api/push")) as PushStatusResponse).enabled; }
+  async sendTest() { return ((await this.call("/api/push/test", {})) as PushTestResponse).results; }
   async register(sub: { endpoint: string; p256dh: string; auth: string }): Promise<void> {
     await this.call("/api/push/subscribe", { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } });
   }

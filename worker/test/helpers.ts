@@ -23,7 +23,7 @@ export const noNutrition: NutritionLookup = { async search() { return []; } };
 export class FakePushSender implements PushSender {
   sent: { to: PushSubscriptionRow; message: PushMessage }[] = [];
   outcome: "sent" | "gone" | "failed" = "sent";
-  async send(to: PushSubscriptionRow, message: PushMessage) { this.sent.push({ to, message }); return this.outcome; }
+  async send(to: PushSubscriptionRow, message: PushMessage) { this.sent.push({ to, message }); return { outcome: this.outcome, status: this.outcome === "sent" ? 201 : this.outcome === "gone" ? 410 : 500, detail: "" }; }
   async publicKey() { return "BFAKEPUBLICKEY"; }
 }
 
