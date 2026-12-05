@@ -3,7 +3,8 @@ import type { Localized } from "../../domain/Localized";
 import type { ResolvedRecipe } from "../../domain/RecipeResolver";
 import { HEAT_SETTINGS, type RenderedStep } from "../../domain/Step";
 import { useLang, useServices } from "../AppContext";
-import { beep, formatMs, useCountdown } from "../hooks";
+import { formatMs, useCountdown } from "../hooks";
+import { notifyTimerDone, prepareAlarm, startRinging, stopRinging } from "../alarm";
 
 export function Stepper({ value, min, max, onChange, label }: { value: number; min: number; max: number; onChange: (n: number) => void; label: string }) {
   return (
@@ -68,26 +69,39 @@ export function Modal({ title, children, onClose }: { title: string; children: R
   );
 }
 
-export function Timer({ minutes, big = false }: { minutes: number; big?: boolean }) {
+/** The running / paused / finished timer box (shared by the recipe page and cook mode). */
+export function TimerBox({ c, rang, big = false, onReset, onStopSound }: {
+  c: ReturnType<typeof useCountdown>; rang: boolean; big?: boolean; onReset: () => void; onStopSound: () => void;
+}) {
   const { t } = useLang();
-  const [rang, setRang] = useState(false);
-  const c = useCountdown(() => { setRang(true); beep(); });
-  if (c.leftMs === null) {
-    return <button type="button" className={`btn timer ${big ? "big" : ""}`} onClick={() => { setRang(false); c.start(minutes); }}>⏱ {t.timer}: {minutes} {t.min}</button>;
-  }
+  if (c.leftMs === null) return null;
   return (
     <div className={`timer-box ${rang ? "rang" : ""} ${big ? "big" : ""}`} role="timer" aria-live="polite">
       <strong>{rang && c.leftMs === 0 ? t.timerDone : `${t.timerRunning} ${formatMs(c.leftMs)}`}</strong>
       <div className="row">
+        {rang && <button type="button" className="btn" onClick={onStopSound}>🔕 {t.timerStopSound}</button>}
         {c.running ? <button type="button" className="btn ghost" onClick={c.pause}>{t.pause}</button>
           : c.leftMs > 0 && <button type="button" className="btn ghost" onClick={c.resume}>{t.resume}</button>}
-        <button type="button" className="btn ghost" onClick={() => { setRang(false); c.reset(); }}>{t.reset}</button>
+        <button type="button" className="btn ghost" onClick={onReset}>{t.reset}</button>
       </div>
     </div>
   );
 }
 
-export function StepDetails({ step, big = false }: { step: RenderedStep; big?: boolean }) {
+/** Start the timer for `minutes`; sound and a notification when it ends. Used on the recipe page. */
+export function Timer({ minutes, big = false }: { minutes: number; big?: boolean }) {
+  const { t } = useLang();
+  const [rang, setRang] = useState(false);
+  const c = useCountdown(() => { setRang(true); startRinging(); void notifyTimerDone(t.timerDone, t.timerNotifyBody); });
+  const clear = () => { setRang(false); stopRinging(); };
+  if (c.leftMs === null) {
+    return <button type="button" className={`btn timer ${big ? "big" : ""}`} onClick={() => { clear(); prepareAlarm(); c.start(minutes); }}>⏱ {t.timer}: {minutes} {t.min}</button>;
+  }
+  return <TimerBox c={c} rang={rang} big={big} onReset={() => { clear(); c.reset(); }} onStopSound={clear} />;
+}
+
+/** `timer` replaces the built-in timer button (cook mode keeps one timer alive across steps). */
+export function StepDetails({ step, big = false, timer }: { step: RenderedStep; big?: boolean; timer?: ReactNode }) {
   const { lang, t } = useLang();
   const heat = step.heat ? HEAT_SETTINGS[step.heat] : undefined;
   return (
@@ -104,7 +118,7 @@ export function StepDetails({ step, big = false }: { step: RenderedStep; big?: b
       {step.done && <p className="cue done"><b>✓ {t.doneWhen}:</b> <GlossaryText text={step.done} /></p>}
       {step.why && <p className="cue why"><b>💡 {t.why}:</b> {step.why}</p>}
       {step.safety && <p className="cue safety"><b>⚠ {t.safety}:</b> {step.safety}</p>}
-      {step.timerMin && <Timer minutes={step.timerMin} big={big} />}
+      {step.timerMin && (timer ?? <Timer minutes={step.timerMin} big={big} />)}
     </div>
   );
 }

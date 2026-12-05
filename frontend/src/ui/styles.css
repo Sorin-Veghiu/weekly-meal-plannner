@@ -229,3 +229,6 @@ textarea.paste, .imp-card textarea { width: 100%; font-size: 16px; padding: 12px
 .ing-merge select { flex: 1 1 160px; }
 .replace { display: grid; gap: 6px; margin-top: 6px; }
 .replace select { min-height: 44px; padding: 8px 10px; border-radius: 10px; border: 2px solid var(--line); background: var(--bg); font-size: 16px; color: inherit; max-width: 100%; }
+.timer-alert { background: var(--acc); color: #fff; border-radius: 14px; padding: 12px 14px; margin: 8px 0; }
+.timer-alert .btn { background: #fff; color: var(--ink); }
+.timer-pill { display: block; width: 100%; min-height: 44px; border-radius: 22px; border: 2px solid var(--acc); background: var(--swb); color: var(--ink); font: inherit; font-weight: 700; margin: 6px 0; font-variant-numeric: tabular-nums; }
