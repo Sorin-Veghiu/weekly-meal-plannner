@@ -7,6 +7,8 @@ import { D1PushRepository } from "../src/repositories/D1PushRepository";
 import { PushService } from "../src/services/PushService";
 import type { PushMessage, PushSender, PushSubscriptionRow } from "../src/ports";
 import { SpaceService } from "../src/services/SpaceService";
+import { D1ActivityRepository } from "../src/repositories/D1ActivityRepository";
+import { ActivityService } from "../src/services/ActivityService";
 import { SyncService } from "../src/services/SyncService";
 import { createD1 } from "./sqliteD1";
 
@@ -35,7 +37,7 @@ export function setup(clock = new FakeClock(), nutrition: NutritionLookup = noNu
   const pushSender = new FakePushSender();
   const push = new PushService(users, spaces, new D1PushRepository(db), pushSender, clock);
   const sync = new SyncService(users, new D1DocumentRepository(db), clock, (u) => space.scopeOf(u));
-  const app = createApp({ authenticator: () => headerAuth, sync, space, push, nutrition, clock });
+  const app = createApp({ authenticator: () => headerAuth, sync, space, push, activity: new ActivityService(new D1ActivityRepository(db), clock), nutrition, clock });
   type Reply = Omit<Response, "json"> & { json(): Promise<any> }; // eslint-disable-line @typescript-eslint/no-explicit-any
   const call = (path: string, init: { user?: string; method?: string; body?: unknown; headers?: Record<string, string> } = {}): Promise<Reply> =>
     Promise.resolve(app.request(path, {

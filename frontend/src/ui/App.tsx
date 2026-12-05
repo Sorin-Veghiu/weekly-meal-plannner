@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { useLang, useServices } from "./AppContext";
+import { useLang, useRevision, useServices } from "./AppContext";
 import { routeHref, useRoute, type Route } from "./hooks";
+import { ActivityScreen } from "./screens/ActivityScreen";
 import { IngredientsScreen } from "./screens/IngredientsScreen";
 import { ImportScreen } from "./screens/ImportScreen";
 import { CookScreen } from "./screens/CookScreen";
@@ -16,7 +17,10 @@ export function App() {
   const s = useServices();
   const { lang, t } = useLang();
   const [route, go] = useRoute();
+  useRevision();
   const planCount = s.plan.get().filledCount;
+  const syncing = !["off", "signedOut"].includes(s.sync.getState().status);
+  const unread = s.activity.unread();
 
   useEffect(() => { document.documentElement.lang = lang; document.title = t.appName; }, [lang, t.appName]);
   useEffect(() => { window.scrollTo(0, 0); }, [route.name, "id" in route ? route.id : ""]);
@@ -34,7 +38,7 @@ export function App() {
 
   if (route.name === "cook") return <main className="cook-main"><CookScreen id={route.id} slot={route.slot} go={go} /></main>;
 
-  const tabOf = (r: Route) => (r.name === "recipe" || r.name === "import" ? "recipes" : r.name === "ingredients" ? "settings" : r.name);
+  const tabOf = (r: Route) => (r.name === "recipe" || r.name === "import" ? "recipes" : r.name === "ingredients" || r.name === "activity" ? "settings" : r.name);
   const label = { recipes: t.tabRecipes, plan: t.tabPlan, shop: t.tabShop, settings: t.tabSettings };
   const icon = { recipes: "📖", plan: "🗓", shop: "🛒", settings: "⚙" };
 
@@ -43,6 +47,11 @@ export function App() {
       <header>
         <div className="top">
           <h1>{t.appName}</h1>
+          {syncing && (
+            <a className={`bell${route.name === "activity" ? " on" : ""}`} href={routeHref({ name: "activity" })} aria-label={unread ? `${t.activityBell} (${unread})` : t.activityBell}>
+              <span aria-hidden>🔔</span>{unread > 0 && <span className="n">{unread}</span>}
+            </a>
+          )}
           <div className="lang" role="group" aria-label={t.language}>
             {(["ro", "en"] as const).map((l) => (
               <button key={l} type="button" className={lang === l ? "on" : ""} aria-pressed={lang === l}
@@ -59,6 +68,7 @@ export function App() {
         {route.name === "shop" && <ShoppingScreen />}
         {route.name === "settings" && <SettingsScreen />}
         {route.name === "ingredients" && <IngredientsScreen go={go} />}
+        {route.name === "activity" && <ActivityScreen go={go} />}
         {route.name === "import" && <ImportScreen go={go} />}
       </main>
       <nav className="tabbar" aria-label="Main">

@@ -5,6 +5,8 @@
 import { ChangeNotifier } from "./application/ChangeNotifier";
 import { type BrowserPush, type Clock, type NutritionGateway, type PersistentDocumentStore, type PushGateway, type SpaceGateway, type SyncGateway, systemClock } from "./application/ports";
 import { IngredientService, NotificationService, NutritionService, PlanService, SpaceService, PreferencesService, RecipeService, ShoppingService, UserRecipeService, VariantService } from "./application/services";
+import { ActivityService } from "./application/ActivityService";
+import { ChangeDescriber } from "./application/ChangeDescriber";
 import { BackupService, SyncService } from "./application/SyncService";
 import { Catalog } from "./domain/Catalog";
 import { CookingMethodRegistry } from "./domain/cooking/CookingMethodRegistry";
@@ -25,7 +27,7 @@ import { HttpSpaceGateway } from "./infrastructure/http/HttpSpaceGateway";
 import { HttpNutritionGateway } from "./infrastructure/http/HttpNutritionGateway";
 import { HttpSyncGateway } from "./infrastructure/http/HttpSyncGateway";
 import { DocumentCache } from "./infrastructure/storage/DocumentCache";
-import { DocumentItemStore, DocumentPlanStore, DocumentPreferencesStore, DocumentSyncSettingsStore, DocumentUserRecipeStore, DocumentVariantRepository } from "./infrastructure/storage/DocumentRepositories";
+import { DocumentLocalSlots, DocumentItemStore, DocumentPlanStore, DocumentPreferencesStore, DocumentSyncSettingsStore, DocumentUserRecipeStore, DocumentVariantRepository } from "./infrastructure/storage/DocumentRepositories";
 
 export interface AppServices {
   catalog: Catalog;
@@ -43,6 +45,7 @@ export interface AppServices {
   space: SpaceService;
   notifications: NotificationService;
   ingredients: IngredientService;
+  activity: ActivityService;
 }
 
 export interface CompositionOptions {
@@ -74,7 +77,8 @@ export async function compose(o: CompositionOptions): Promise<AppServices> {
   const renderer = new StepRenderer(catalog, o.methods ?? CookingMethodRegistry.withDefaults());
   const recipes = new RecipeService(catalog, variantRepo, prefsStore, resolver, renderer, new DietaryAdvisor(catalog), new RecipeQuery(catalog), new KcalEstimator(catalog));
 
-  const sync = new SyncService(cache, o.gateway ?? new HttpSyncGateway(), new DocumentSyncSettingsStore(cache), notifier, clock);
+  const activity = new ActivityService(cache, new ChangeDescriber(catalog), new DocumentLocalSlots(cache), notifier, clock);
+  const sync = new SyncService(cache, o.gateway ?? new HttpSyncGateway(), new DocumentSyncSettingsStore(cache), notifier, clock, 2000, activity);
 
   return {
     catalog,
@@ -91,6 +95,7 @@ export async function compose(o: CompositionOptions): Promise<AppServices> {
     nutrition: new NutritionService(o.nutritionGateway ?? new HttpNutritionGateway()),
     space: new SpaceService(o.spaceGateway ?? new HttpSpaceGateway(), () => sync.syncNow()),
     notifications: new NotificationService(o.browserPush ?? new BrowserPushClient(), o.pushGateway ?? new HttpPushGateway()),
+    activity,
     ingredients: new IngredientService(catalog, itemStore, notifier, variantRepo, userRecipeStore)
   };
 }

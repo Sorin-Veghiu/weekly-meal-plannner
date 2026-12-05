@@ -1,3 +1,4 @@
+import type { ActivityInput } from "../../../shared/contract";
 import type { PushMessage, PushReport, PushSubscriptionRow, PushRepository, PushSender, SpaceRepository, User, UserRepository } from "../ports";
 import { ServiceError } from "../ports";
 
@@ -18,7 +19,17 @@ const TEXT = {
   en: { title: "Weekly Meal Planner", plan: "the meal plan", recipes: "the recipes", both: "the plan and the recipes", did: (who: string, what: string) => `${who} changed ${what}.` }
 } as const;
 
-export interface SharedChange { scope: string; kinds: string[]; }
+export interface SharedChange { scope: string; kinds: string[]; /** what the sender says they changed (may be empty for older apps) */ entries?: ActivityInput[]; }
+
+/** "Ana: Marți, cină: Pui la tigaie" — what changed, in the reader's language, and where to look. */
+export function describe(who: string, entries: ActivityInput[], lang: "ro" | "en", title: string): PushMessage {
+  const text = (e: ActivityInput) => e[lang];
+  const first = entries[0]!;
+  let body = `${who}: ${text(first)}`;
+  if (entries.length > 1) body += entries.length === 2 ? ` · ${text(entries[1]!)}` : ` (+${entries.length - 1})`;
+  if (body.length > 170) body = body.slice(0, 167) + "…";
+  return { title, body, url: entries.length === 1 ? first.url : "/#/activity", tag: first.id };
+}
 
 /** Who gets told about what, and when. */
 export class PushService {
@@ -82,12 +93,10 @@ export class PushService {
         if (!subs.length) continue;
         const lang = (await this.repo.languageOf(person.id)) === "en" ? "en" : "ro";
         const t = TEXT[lang];
-        const message: PushMessage = {
-          title: t.title,
-          body: t.did(who, plan && recipes ? t.both : plan ? t.plan : t.recipes),
-          url: plan ? "/#/plan" : "/#/",
-          tag: "space-change"
-        };
+        const entries = change.entries ?? [];
+        const message: PushMessage = entries.length
+          ? describe(who, entries, lang, t.title)
+          : { title: t.title, body: t.did(who, plan && recipes ? t.both : plan ? t.plan : t.recipes), url: plan ? "/#/plan" : "/#/", tag: "space-change" };
         await Promise.all(subs.map((s) => this.deliver(person.id, s, message)));
       }
     } catch (e) {

@@ -71,6 +71,14 @@ export interface PushRepository {
 }
 
 /** Sends one notification to one phone. */
+export interface ActivityRow { id: string; at: number; ro: string; en: string; url: string; }
+export interface ActivityRecord extends ActivityRow { actorId: string; actorEmail: string; }
+export interface ActivityRepository {
+  /** Stores what is new (an id already stored is ignored) and keeps only the newest `keep` for the space. */
+  add(scope: string, actorId: string, rows: ActivityRow[], keep: number): Promise<void>;
+  recent(scope: string, limit: number): Promise<ActivityRecord[]>;
+}
+
 export interface PushReport { outcome: "sent" | "gone" | "failed"; status: number; detail: string; }
 export interface PushSender { send(target: PushSubscriptionRow, message: PushMessage, nowMs: number): Promise<PushReport>; }
 

@@ -242,3 +242,16 @@ textarea.paste, .imp-card textarea { width: 100%; font-size: 16px; padding: 12px
 .pencil.on { background: var(--qc); color: #fff; border-color: var(--qc); }
 .pencil.inline { position: relative; top: 0; flex: none; }
 .pencil:disabled { opacity: .45; }
+
+/* header bell: what changed in the shared space */
+.top .bell { margin-left: auto; margin-right: 4px; position: relative; display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; border-radius: 99px; color: #fff; text-decoration: none; font-size: 20px; }
+.top .bell.on { background: rgba(255,255,255,.2); }
+.top .bell .n { position: absolute; top: 2px; right: 0; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 99px; background: var(--paprika, #d9482b); color: #fff; font-size: 12px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; }
+.top .lang { margin-left: 0; }
+ul.activity { list-style: none; margin: 12px 0; padding: 0; display: grid; gap: 8px; }
+ul.activity li a { display: grid; gap: 2px; padding: 12px 14px; border-radius: 12px; background: var(--card, #fff); border: 1px solid var(--line, #e6e3da); color: inherit; text-decoration: none; min-height: 44px; }
+ul.activity li.fresh a { border-color: var(--paprika, #d9482b); box-shadow: inset 4px 0 0 var(--paprika, #d9482b); }
+ul.activity .who { font-weight: 800; font-size: 13px; opacity: .75; }
+ul.activity .what { font-size: 16px; line-height: 1.35; }
+ul.activity .when { font-size: 12px; opacity: .65; }
+.badge-new { color: var(--paprika, #d9482b); }

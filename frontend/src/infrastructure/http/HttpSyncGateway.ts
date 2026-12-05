@@ -1,4 +1,4 @@
-import type { MeResponse, SyncRequest, SyncResponse, WireDocumentKind } from "@shared/contract";
+import type { ActivityInput, MeResponse, SyncRequest, SyncResponse, WireDocumentKind } from "@shared/contract";
 import { OfflineError, SignedOutError, type Session, type StoredDocument, type SyncGateway, type SyncResult } from "../../application/ports";
 
 /**
@@ -20,15 +20,16 @@ export class HttpSyncGateway implements SyncGateway {
       : { kind: "unavailable" };
   }
 
-  async exchange(docs: StoredDocument[]): Promise<SyncResult> {
+  async exchange(docs: StoredDocument[], activity: ActivityInput[] = []): Promise<SyncResult> {
     const body: SyncRequest = {
-      documents: docs.map((d) => ({ kind: d.kind as WireDocumentKind, key: d.key, data: d.data as Record<string, unknown>, updated_at: d.updatedAt }))
+      documents: docs.map((d) => ({ kind: d.kind as WireDocumentKind, key: d.key, data: d.data as Record<string, unknown>, updated_at: d.updatedAt })),
+      ...(activity.length ? { activity } : {})
     };
     const res = await this.request("/api/sync", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     if (this.isSignedOut(res)) throw new SignedOutError();
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const json = (await res.json()) as SyncResponse;
-    return { serverTime: json.server_time, docs: json.documents.map((d) => ({ kind: d.kind, key: d.key, data: d.data, updatedAt: d.updated_at })) };
+    return { serverTime: json.server_time, activity: json.activity, docs: json.documents.map((d) => ({ kind: d.kind, key: d.key, data: d.data, updatedAt: d.updated_at })) };
   }
 
   /** Access answers an expired login with a redirect to its own login page; `manual` lets us see that instead of following it. */

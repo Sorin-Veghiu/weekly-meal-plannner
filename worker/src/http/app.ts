@@ -1,3 +1,4 @@
+import type { ActivityService } from "../services/ActivityService";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { secureHeaders } from "hono/secure-headers";
@@ -15,6 +16,7 @@ export interface AppDeps {
   sync: SyncService;
   space: SpaceService;
   push: PushService;
+  activity: ActivityService;
   nutrition: NutritionLookup;
   clock: { now(): number };
 }
@@ -101,13 +103,19 @@ export function createApp(deps: AppDeps) {
     const parsed = syncRequestSchema.safeParse(body);
     if (!parsed.success) throw new ServiceError(400, "invalid_request", parsed.error.issues[0]?.message);
     const incoming: StoredDocument[] = parsed.data.documents.map((d) => ({ kind: d.kind, key: d.key, data: d.data, updatedAt: d.updated_at }));
-    const { accepted, documents, shared } = await deps.sync.sync(c.get("user"), incoming);
+    const user = c.get("user");
+    const { accepted, documents, shared } = await deps.sync.sync(user, incoming);
+    const scope = shared?.scope ?? (await deps.sync.scopeFor(user));
+    const entries = parsed.data.activity ?? [];
+    // only what was really stored counts: an entry for an edit that lost to a newer one is not news
+    if (shared && entries.length) await deps.activity.record(user, scope, entries).catch((e) => console.error("activity failed", e));
     if (shared) {
       // tell the others after answering, so a slow push service never slows down a save
-      const job = deps.push.notifySpaceChange(c.get("user"), shared);
+      const job = deps.push.notifySpaceChange(user, { ...shared, entries });
       try { c.executionCtx.waitUntil(job); } catch { void job; }
     }
-    return c.json({ documents: documents.map(toWire), accepted, server_time: deps.clock.now() } satisfies SyncResponse);
+    const activity = await deps.activity.feed(user, scope).catch(() => []);
+    return c.json({ documents: documents.map(toWire), accepted, server_time: deps.clock.now(), activity } satisfies SyncResponse);
   });
 
   app.get("/api/nutrition/search", async (c) => {

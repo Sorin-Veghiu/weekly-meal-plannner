@@ -9,6 +9,8 @@ import { SpaceService } from "./services/SpaceService";
 import { D1PushRepository } from "./repositories/D1PushRepository";
 import { PushService } from "./services/PushService";
 import { WebPushSender } from "./push/WebPushSender";
+import { D1ActivityRepository } from "./repositories/D1ActivityRepository";
+import { ActivityService } from "./services/ActivityService";
 import { SyncService } from "./services/SyncService";
 
 /** Composition root: the only place concrete classes are chosen. */
@@ -23,6 +25,7 @@ function build(env: Env, origin: string) {
     sync: new SyncService(users, new D1DocumentRepository(env.DB), clock, (u) => space.scopeOf(u)),
     space,
     push: new PushService(users, spaces, pushRepo, new WebPushSender(pushRepo, origin), clock),
+    activity: new ActivityService(new D1ActivityRepository(env.DB), clock),
     nutrition: new OpenFoodFactsLookup(),
     clock
   });
