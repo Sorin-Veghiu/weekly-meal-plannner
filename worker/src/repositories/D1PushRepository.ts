@@ -43,6 +43,12 @@ export class D1PushRepository implements PushRepository {
     await this.db.prepare("INSERT OR IGNORE INTO push_keys (id, public_key, private_jwk, created_at) VALUES (1, ?1, ?2, ?3)").bind(publicKey, privateJwk, now).run();
   }
 
+  async log(e: { at: number; userId: string; host: string; status: number; outcome: string; detail: string }): Promise<void> {
+    await this.db.prepare("INSERT INTO push_log (at, user_id, host, status, outcome, detail) VALUES (?1, ?2, ?3, ?4, ?5, ?6)")
+      .bind(e.at, e.userId, e.host, e.status, e.outcome, e.detail).run();
+    await this.db.prepare("DELETE FROM push_log WHERE id <= (SELECT MAX(id) FROM push_log) - 100").run();
+  }
+
   async tryThrottle(senderId: string, now: number, windowMs: number): Promise<boolean> {
     const r = await this.db.prepare(
       "INSERT INTO push_throttle (sender_id, last_at) VALUES (?1, ?2) " +

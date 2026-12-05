@@ -57,3 +57,5 @@ export const LIMITS = {
   maxSpaceMembers: 5,
   maxSpaceInvites: 10
 } as const;
+
+export interface PushTestResponse { results: { status: number; outcome: string }[]; }

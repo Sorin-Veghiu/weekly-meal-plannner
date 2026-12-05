@@ -40,10 +40,10 @@ describe("VAPID and sending", () => {
       auth: b64u.encode(crypto.getRandomValues(new Uint8Array(16)))
     };
     const reply = (status: number) => (async () => new Response(null, { status })) as typeof fetch;
-    expect(await sendWebPush(target, { a: 1 }, keys, "https://x", 0, reply(201))).toBe("sent");
-    expect(await sendWebPush(target, { a: 1 }, keys, "https://x", 0, reply(410))).toBe("gone");
-    expect(await sendWebPush(target, { a: 1 }, keys, "https://x", 0, reply(404))).toBe("gone");
-    expect(await sendWebPush(target, { a: 1 }, keys, "https://x", 0, reply(500))).toBe("failed");
-    expect(await sendWebPush(target, { a: 1 }, keys, "https://x", 0, (async () => { throw new Error("net"); }) as typeof fetch)).toBe("failed");
+    expect((await sendWebPush(target, { a: 1 }, keys, "https://x", 0, reply(201))).outcome).toBe("sent");
+    expect((await sendWebPush(target, { a: 1 }, keys, "https://x", 0, reply(410))).outcome).toBe("gone");
+    expect((await sendWebPush(target, { a: 1 }, keys, "https://x", 0, reply(404))).outcome).toBe("gone");
+    expect((await sendWebPush(target, { a: 1 }, keys, "https://x", 0, reply(500))).outcome).toBe("failed");
+    expect((await sendWebPush(target, { a: 1 }, keys, "https://x", 0, (async () => { throw new Error("net"); }) as typeof fetch)).outcome).toBe("failed");
   });
 });

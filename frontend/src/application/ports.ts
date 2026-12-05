@@ -81,6 +81,8 @@ export interface PushGateway {
   unregister(endpoint: string): Promise<void>;
   /** Does the server hold a phone for this person? */
   enabled(): Promise<boolean>;
+  /** Ask the server to send a test message to this person's phones; returns what each push service answered. */
+  sendTest(): Promise<{ status: number; outcome: string }[]>;
 }
 
 /** What this phone/browser can do about notifications. */

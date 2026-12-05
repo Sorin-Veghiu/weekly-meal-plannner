@@ -20,10 +20,13 @@ interface PushPayload { title: string; body: string; url: string; tag: string; }
 self.addEventListener("push", (event) => {
   let m: PushPayload = { title: "Weekly Meal Planner", body: "", url: "/", tag: "message" };
   try { m = { ...m, ...(event.data?.json() as Partial<PushPayload>) }; } catch { /* show the default */ }
-  // iOS requires every push to show something, so always do
-  event.waitUntil(self.registration.showNotification(m.title, {
-    body: m.body, tag: m.tag, icon: "icons/icon-192.png", badge: "icons/icon-192.png", data: { url: m.url }
-  }));
+  // iOS requires every push to show something, so always do; and an app that is open fetches the change at once
+  event.waitUntil((async () => {
+    for (const w of await self.clients.matchAll({ type: "window", includeUncontrolled: true })) w.postMessage({ type: "sync" });
+    await self.registration.showNotification(m.title, {
+      body: m.body, tag: m.tag, icon: "icons/icon-192.png", badge: "icons/icon-192.png", data: { url: m.url }
+    });
+  })());
 });
 
 self.addEventListener("notificationclick", (event) => {
