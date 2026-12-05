@@ -9,6 +9,7 @@ import { GlossaryText, KcalBadge, Modal, Pencil, Segmented, StepDetails, Stepper
 import { OfflineError, SignedOutError } from "../../application/ports";
 import { IngredientError } from "../../application/services";
 import { useToast, type Route } from "../hooks";
+import { ProposeMeal } from "../components/Proposals";
 
 export function RecipeScreen({ id, slot, go }: { id: string; slot?: number; go: (r: Route) => void }) {
   const s = useServices();
@@ -72,6 +73,7 @@ export function RecipeScreen({ id, slot, go }: { id: string; slot?: number; go: 
               })}
             </div></div>
         )}
+        <ProposeMeal recipeId={id} servings={r.servings} onSent={showToast} />
       </div>
 
       <details className="reflux" open={obs.present.length > 0}>

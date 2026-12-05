@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useLang, useRevision, useServices } from "./AppContext";
 import { routeHref, useRoute, type Route } from "./hooks";
+import { ProposalsBar } from "./components/Proposals";
 import { ActivityScreen } from "./screens/ActivityScreen";
 import { IngredientsScreen } from "./screens/IngredientsScreen";
 import { ImportScreen } from "./screens/ImportScreen";
@@ -62,6 +63,7 @@ export function App() {
       </header>
       <InstallHint />
       <main>
+        <ProposalsBar all={route.name === "plan"} />
         {route.name === "recipes" && <RecipesScreen />}
         {route.name === "recipe" && <RecipeScreen id={route.id} slot={route.slot} go={go} />}
         {route.name === "plan" && <PlanScreen go={go} />}

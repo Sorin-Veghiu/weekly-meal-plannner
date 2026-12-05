@@ -81,8 +81,8 @@ export class DocumentLocalSlots implements LocalSlots {
 
 /** Shared cooking progress: one small document per recipe, per step and per person, so two phones never overwrite each other. */
 export class DocumentCookStore implements CookStore {
-  constructor(private readonly cache: DocumentCache) {}
-  read(key: string): unknown { return this.cache.get("cook", key)?.data; }
-  write(key: string, value: unknown): void { this.cache.put("cook", key, value); }
-  keys(prefix: string): string[] { return this.cache.all().filter((d) => d.kind === "cook" && d.key.startsWith(prefix)).map((d) => d.key); }
+  constructor(private readonly cache: DocumentCache, private readonly kind: "cook" | "proposal" = "cook") {}
+  read(key: string): unknown { return this.cache.get(this.kind, key)?.data; }
+  write(key: string, value: unknown): void { this.cache.put(this.kind, key, value); }
+  keys(prefix: string): string[] { return this.cache.all().filter((d) => d.kind === this.kind && d.key.startsWith(prefix)).map((d) => d.key); }
 }

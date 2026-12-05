@@ -276,3 +276,14 @@ button.link { background: none; border: 0; padding: 8px 0; color: inherit; text-
 /* cooking together */
 .cook-bar .together { margin-left: auto; min-width: 48px; min-height: 48px; font-size: 20px; }
 .together-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; padding: 8px 12px; border-radius: 12px; background: var(--swb); margin: 6px 0; font-size: 15px; }
+
+/* meal suggestions */
+.proposals { display: grid; gap: 8px; margin: 0 0 14px; }
+.proposal { border-radius: 14px; padding: 12px 14px; background: var(--swb); border: 2px solid var(--acc); }
+.proposal.accepted { border-color: #4caf7a; }
+.proposal.declined { border-color: var(--line, #ccc); }
+.proposal p { margin: 0 0 8px; line-height: 1.4; }
+.proposal p:last-child { margin: 0; }
+.proposal .row { display: flex; flex-wrap: wrap; gap: 8px; }
+.proposal .row .btn { min-height: 44px; }
+.seg.wrap { flex-wrap: wrap; }
