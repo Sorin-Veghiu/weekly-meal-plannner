@@ -44,6 +44,10 @@ export interface NutritionHit { name: string; kcal100: number; }
 export interface NutritionSearchResponse { results: NutritionHit[]; }
 
 /** Server-enforced limits. The client stays under them; the server does not trust that. */
+/** Notifications: whether this person has a phone registered, and the server's public key a phone needs to register. */
+export interface PushStatusResponse { enabled: boolean; }
+export interface PushKeyResponse { publicKey: string; }
+
 export const LIMITS = {
   maxDocsPerRequest: 500,
   maxDocBytes: 256 * 1024,

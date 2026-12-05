@@ -1,7 +1,11 @@
 {
   "compilerOptions": {
     "target": "ES2022",
-    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "lib": [
+      "ES2022",
+      "DOM",
+      "DOM.Iterable"
+    ],
     "module": "ESNext",
     "moduleResolution": "Bundler",
     "jsx": "react-jsx",
@@ -13,9 +17,27 @@
     "isolatedModules": true,
     "skipLibCheck": true,
     "noEmit": true,
-    "types": ["vite/client", "vite-plugin-pwa/client"],
+    "types": [
+      "vite/client",
+      "vite-plugin-pwa/client"
+    ],
     "baseUrl": ".",
-    "paths": { "@seed/*": ["../shared/seed/*"], "@shared/*": ["../shared/*"] }
+    "paths": {
+      "@seed/*": [
+        "../shared/seed/*"
+      ],
+      "@shared/*": [
+        "../shared/*"
+      ]
+    }
   },
-  "include": ["src", "tests", "../shared/seed/*.json", "../shared/contract.ts"]
+  "include": [
+    "src",
+    "tests",
+    "../shared/seed/*.json",
+    "../shared/contract.ts"
+  ],
+  "exclude": [
+    "src/sw.ts"
+  ]
 }

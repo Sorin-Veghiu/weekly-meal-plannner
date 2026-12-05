@@ -112,6 +112,15 @@ In the app: Settings → Shared space → enter their email → Invite. They ope
 - If two people edit the same week at the same moment, the last save wins.
 - New database tables: apply `worker/migrations/0002_spaces.sql` to every database (production and preview) before using it.
 
+## Notifications
+
+Settings → Notifications → "Turn on notifications" on each phone. The other person then gets a notification when someone changes the shared plan or recipes (at most one every 10 minutes per person).
+
+- **iPhone:** only works for the app added to the Home Screen (Share → Add to Home Screen) and opened from there, on iOS 16.4 or newer.
+- **Nothing to configure:** the server creates its own sending key the first time it is needed and keeps it in the database (table `push_keys`). It is not in the repository and there is no secret to set in the dashboard.
+- **Database:** apply `worker/migrations/0003_push.sql` to every database (production and preview) before using it.
+- Notifications are sent through Apple's, Google's or Mozilla's push service. Only their official addresses are accepted.
+
 ## Running it on your computer
 
 ```bash

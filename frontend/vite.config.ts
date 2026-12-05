@@ -20,6 +20,10 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: "autoUpdate",
+      // our own service worker (src/sw.ts): offline caching plus notifications
+      strategies: "injectManifest",
+      srcDir: "src",
+      filename: "sw.ts",
       includeAssets: ["icons/apple-touch-icon.png", "icons/favicon.svg"],
       manifest: {
         name: "Weekly Meal Planner",
@@ -38,9 +42,8 @@ export default defineConfig({
           { src: "icons/icon-512-maskable.png", sizes: "512x512", type: "image/png", purpose: "maskable" }
         ]
       },
-      workbox: {
-        globPatterns: ["**/*.{js,css,html,svg,png,woff2}"],
-        navigateFallbackDenylist: [/^\/api/, /^\/cdn-cgi/]
+      injectManifest: {
+        globPatterns: ["**/*.{js,css,html,svg,png,woff2}"]
       }
     })
   ],

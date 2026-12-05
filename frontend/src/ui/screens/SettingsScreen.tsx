@@ -1,6 +1,7 @@
 import { useRef } from "react";
 import { useLang, useServices } from "../AppContext";
 import { Segmented, Stepper, Toast } from "../components/common";
+import { NotificationsSection } from "./NotificationsSection";
 import { SpaceSection } from "./SpaceSection";
 import { useToast } from "../hooks";
 
@@ -65,6 +66,8 @@ export function SettingsScreen() {
       </section>
 
       <SpaceSection syncStatus={state.status} />
+
+      <NotificationsSection syncStatus={state.status} />
 
       <section>
         <h4>{t.backupTitle}</h4>
