@@ -229,3 +229,16 @@ textarea.paste, .imp-card textarea { width: 100%; font-size: 16px; padding: 12px
 .ing-merge select { flex: 1 1 160px; }
 .replace { display: grid; gap: 6px; margin-top: 6px; }
 .replace select { min-height: 44px; padding: 8px 10px; border-radius: 10px; border: 2px solid var(--line); background: var(--bg); font-size: 16px; color: inherit; max-width: 100%; }
+.timer-alert { background: var(--acc); color: #fff; border-radius: 14px; padding: 12px 14px; margin: 8px 0; }
+.timer-alert .btn { background: #fff; color: var(--ink); }
+.timer-pill { display: block; width: 100%; min-height: 44px; border-radius: 22px; border: 2px solid var(--acc); background: var(--swb); color: var(--ink); font: inherit; font-weight: 700; margin: 6px 0; font-variant-numeric: tabular-nums; }
+
+/* a small pencil in the corner of each editable part */
+.has-pencil { position: relative; }
+.ing li.has-pencil { padding-right: 44px; }
+.step.has-pencil { padding-right: 44px; }
+.pencil { position: absolute; top: 6px; right: 0; width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--line); background: var(--card); color: var(--ink); font-size: 15px; line-height: 1; display: grid; place-items: center; padding: 0; cursor: pointer; }
+.pencil::after { content: ""; position: absolute; inset: -6px; } /* a 44px touch area around the small button */
+.pencil.on { background: var(--qc); color: #fff; border-color: var(--qc); }
+.pencil.inline { position: relative; top: 0; flex: none; }
+.pencil:disabled { opacity: .45; }

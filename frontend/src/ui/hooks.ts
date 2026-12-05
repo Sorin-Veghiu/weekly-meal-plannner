@@ -93,20 +93,6 @@ export function useWakeLock(active: boolean) {
   }, [active]);
 }
 
-export function beep() {
-  try {
-    navigator.vibrate?.([300, 150, 300, 150, 300]);
-    const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    const ctx = new Ctx();
-    [0, 0.4, 0.8].forEach((t) => {
-      const o = ctx.createOscillator(), g = ctx.createGain();
-      o.frequency.value = 880; o.connect(g); g.connect(ctx.destination);
-      g.gain.setValueAtTime(0.25, ctx.currentTime + t);
-      o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + 0.25);
-    });
-  } catch { /* audio not available */ }
-}
-
 export function useToast(): [string, (msg: string) => void] {
   const [msg, setMsg] = useState("");
   const timer = useRef<ReturnType<typeof setTimeout>>();
