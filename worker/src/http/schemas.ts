@@ -10,8 +10,18 @@ const documentSchema = z.object({
   updated_at: z.number().int().nonnegative()
 });
 
+const activitySchema = z.object({
+  id: z.string().regex(/^[A-Za-z0-9_-]{8,40}$/),
+  at: z.number().int().nonnegative(),
+  ro: z.string().trim().min(1).max(LIMITS.maxActivityText),
+  en: z.string().trim().min(1).max(LIMITS.maxActivityText),
+  // only places inside the app: the text is shown to another person and a notification opens it
+  url: z.string().regex(/^\/#\/[A-Za-z0-9_\-\/.%]{0,100}$/)
+});
+
 export const syncRequestSchema = z.object({
-  documents: z.array(documentSchema).max(LIMITS.maxDocsPerRequest)
+  documents: z.array(documentSchema).max(LIMITS.maxDocsPerRequest),
+  activity: z.array(activitySchema).max(LIMITS.maxActivityPerRequest).optional()
 }) satisfies z.ZodType<SyncRequest>;
 
 /** What a person types into the "look up calories" box: a food name. */

@@ -1,6 +1,6 @@
 import type { ChangeNotifier } from "./ChangeNotifier";
 import { SHARED_KINDS } from "@shared/contract";
-import { OfflineError, SignedOutError, type Clock, type DocumentSet, type StoredDocument, type SyncGateway, type SyncSettingsStore } from "./ports";
+import { OfflineError, SignedOutError, type Clock, type ActivityLog, type DocumentSet, type StoredDocument, type SyncGateway, type SyncSettingsStore } from "./ports";
 
 export type SyncState =
   /** no server behind this copy of the app: everything stays on this device */
@@ -30,7 +30,8 @@ export class SyncService {
     private readonly settings: SyncSettingsStore,
     private readonly notifier: ChangeNotifier,
     private readonly clock: Clock,
-    private readonly debounceMs = 2000
+    private readonly debounceMs = 2000,
+    private readonly activity?: ActivityLog
   ) {
     docs.onWrite((d) => { if (d.kind !== "local") this.schedule(); });
   }
@@ -63,6 +64,7 @@ export class SyncService {
   /** Remove this device's copy without uploading (the user accepted losing unsynced edits). */
   async discardLocalData(): Promise<void> {
     await this.docs.replaceAll([]);
+    this.activity?.clear();
     this.settings.save({ email: "", lastSyncAt: 0 });
     this.set({ status: "signedOut" });
   }
@@ -75,7 +77,7 @@ export class SyncService {
       if (session.kind === "signedOut") { this.set({ status: "signedOut" }); return; }
 
       this.set({ status: "syncing", email: session.email });
-      if (known && known !== session.email) await this.docs.replaceAll([]); // someone else's data: drop it
+      if (known && known !== session.email) { await this.docs.replaceAll([]); this.activity?.clear(); } // someone else's data: drop it
       if (known !== session.email) this.settings.save({ email: session.email, lastSyncAt: 0 }); // first sign-in adopts existing local data
 
       // Joining, leaving or being removed from a shared space changes whose plans and recipes this person sees.
@@ -83,11 +85,15 @@ export class SyncService {
       const before = this.settings.get().scope;
       if (session.scope !== undefined && (before === undefined ? session.shared === true : before !== session.scope)) {
         await this.docs.replaceAll(this.docs.all().filter((d) => !(SHARED_KINDS as readonly string[]).includes(d.kind)));
+        this.activity?.clear(); // what was waiting to be announced belonged to the other side
       }
 
       const outgoing: StoredDocument[] = this.docs.all().filter((d) => d.kind !== "local");
-      const result = await this.gateway.exchange(outgoing);
+      const announce = this.activity?.pending() ?? [];
+      const result = await this.gateway.exchange(outgoing, announce);
       await this.docs.merge(result.docs);
+      this.activity?.sent(announce.map((a) => a.id));
+      if (result.activity) this.activity?.receive(result.activity);
       this.settings.save({ email: session.email, lastSyncAt: this.clock.now(), scope: session.scope });
       this.set({ status: "idle", email: session.email, lastSyncAt: this.clock.now() });
     } catch (e) {

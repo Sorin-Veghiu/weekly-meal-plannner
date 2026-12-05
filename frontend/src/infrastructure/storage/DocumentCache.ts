@@ -8,7 +8,7 @@ export class DocumentCache implements DocumentSet {
   private readonly docs = new Map<string, StoredDocument>();
   private pending: Promise<void> = Promise.resolve();
   private rev = 0;
-  private readonly listeners = new Set<(doc: StoredDocument) => void>();
+  private readonly listeners = new Set<(doc: StoredDocument, prev?: StoredDocument) => void>();
 
   private constructor(private readonly store: PersistentDocumentStore, private readonly clock: Clock) {}
 
@@ -38,7 +38,7 @@ export class DocumentCache implements DocumentSet {
     this.docs.set(DocumentCache.id(kind, key), doc);
     this.rev++;
     this.pending = this.pending.then(() => this.store.save(doc)).catch((e) => console.error("save failed", e));
-    this.listeners.forEach((l) => l(doc));
+    this.listeners.forEach((l) => l(doc, prev));
     return doc;
   }
 
@@ -63,7 +63,7 @@ export class DocumentCache implements DocumentSet {
     await this.pending;
   }
 
-  onWrite(l: (doc: StoredDocument) => void): () => void {
+  onWrite(l: (doc: StoredDocument, prev?: StoredDocument) => void): () => void {
     this.listeners.add(l);
     return () => this.listeners.delete(l);
   }

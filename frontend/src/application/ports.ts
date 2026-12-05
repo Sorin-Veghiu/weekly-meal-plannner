@@ -1,3 +1,4 @@
+import type { ActivityInput, ActivityWire } from "@shared/contract";
 /**
  * Interfaces the application layer depends on (Dependency Inversion).
  * Kept small and separate (Interface Segregation): each service asks only for what it uses.
@@ -47,7 +48,7 @@ export interface PlanReader { get(): MealPlan; }
 export interface PreferencesStore { get(): Preferences; save(p: Preferences): void; }
 export interface SyncSettingsStore { get(): SyncSettings; save(s: SyncSettings): void; }
 
-export interface SyncResult { docs: StoredDocument[]; serverTime: number; }
+export interface SyncResult { docs: StoredDocument[]; serverTime: number; activity?: ActivityWire[]; }
 
 /** Who the server thinks you are. "unavailable" = this copy of the app has no server behind it (static hosting). */
 export type Session = { kind: "signedIn"; email: string; scope?: string; shared?: boolean } | { kind: "signedOut" } | { kind: "unavailable" };
@@ -59,7 +60,7 @@ export class OfflineError extends Error { constructor() { super("offline"); } }
 
 export interface SyncGateway {
   session(): Promise<Session>;
-  exchange(docs: StoredDocument[]): Promise<SyncResult>;
+  exchange(docs: StoredDocument[], activity?: ActivityInput[]): Promise<SyncResult>;
 }
 
 /** What sync and backup need from local storage — nothing more. */
@@ -67,7 +68,21 @@ export interface DocumentSet {
   all(): StoredDocument[];
   merge(incoming: StoredDocument[]): Promise<number>;
   replaceAll(docs: StoredDocument[]): Promise<void>;
-  onWrite(listener: (doc: StoredDocument) => void): () => void;
+  onWrite(listener: (doc: StoredDocument, prev?: StoredDocument) => void): () => void;
+}
+
+/** A few small values that belong to this device only (never synced). */
+export interface LocalSlots { read(key: string): unknown; write(key: string, value: unknown): void; }
+
+/** What sync needs from the activity history. */
+export interface ActivityLog {
+  /** changes made here that the server has not heard about yet */
+  pending(): ActivityInput[];
+  /** the server has them */
+  sent(ids: string[]): void;
+  /** the shared history, as the server has it */
+  receive(feed: ActivityWire[]): void;
+  clear(): void;
 }
 
 /** Looks a food up in an online nutrition database (through our own server). */

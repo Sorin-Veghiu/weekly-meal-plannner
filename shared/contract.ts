@@ -15,8 +15,26 @@ export interface WireDocument {
   updated_at: number;
 }
 
-export interface SyncRequest { documents: WireDocument[]; }
-export interface SyncResponse { documents: WireDocument[]; accepted: number; server_time: number; }
+/** One thing a person changed in the shared space, described in both languages by the app that made the change. */
+export interface ActivityInput {
+  /** unique per change; the server ignores one it already has */
+  id: string;
+  /** ms since epoch */
+  at: number;
+  ro: string;
+  en: string;
+  /** where in the app the change can be seen, e.g. "/#/plan" */
+  url: string;
+}
+/** An ActivityInput as the server hands it back. */
+export interface ActivityWire extends ActivityInput {
+  /** who made the change: the part of their address before the @ */
+  by: string;
+  mine: boolean;
+}
+
+export interface SyncRequest { documents: WireDocument[]; activity?: ActivityInput[]; }
+export interface SyncResponse { documents: WireDocument[]; accepted: number; server_time: number; activity?: ActivityWire[]; }
 export interface MeResponse {
   email: string;
   /** Whose plans, recipes and recipe edits this person sees: their own id, or the owner's when they joined a shared space. Opaque. */
@@ -54,6 +72,10 @@ export const LIMITS = {
   maxDocsPerUser: 5000,
   maxBodyBytes: 4 * 1024 * 1024,
   maxKeyLength: 64,
+  maxActivityPerRequest: 30,
+  maxActivityText: 160,
+  activityKept: 200,
+  activityShown: 60,
   maxSpaceMembers: 5,
   maxSpaceInvites: 10
 } as const;

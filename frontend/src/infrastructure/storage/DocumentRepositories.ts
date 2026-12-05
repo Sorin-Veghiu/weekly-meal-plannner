@@ -1,4 +1,4 @@
-import type { ItemStore, VariantSource, PlanStore, PreferencesStore, SyncSettingsStore, UserRecipeStore, VariantRepository } from "../../application/ports";
+import type { LocalSlots, ItemStore, VariantSource, PlanStore, PreferencesStore, SyncSettingsStore, UserRecipeStore, VariantRepository } from "../../application/ports";
 import type { Week } from "../../domain/Week";
 import type { ItemDoc } from "../../domain/ItemDoc";
 import type { UserRecipeDoc } from "../../domain/UserRecipe";
@@ -70,4 +70,11 @@ export class DocumentItemStore implements ItemStore {
     return this.memo.docs;
   }
   save(id: string, doc: ItemDoc): void { this.cache.put("item", id, doc); }
+}
+
+/** Small device-only values (not synced), kept as "local" documents. */
+export class DocumentLocalSlots implements LocalSlots {
+  constructor(private readonly cache: DocumentCache) {}
+  read(key: string): unknown { return this.cache.get("local", key)?.data; }
+  write(key: string, value: unknown): void { this.cache.put("local", key, value); }
 }
