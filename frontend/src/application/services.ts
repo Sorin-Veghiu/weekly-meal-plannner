@@ -15,8 +15,8 @@ import type { ChangeNotifier } from "./ChangeNotifier";
 import { Week } from "../domain/Week";
 import type { KcalEstimator } from "../domain/KcalEstimator";
 import type { Unit } from "../domain/Quantity";
-import { CookSession, type CookData } from "../domain/CookSession";
-import type { Clock, LocalSlots, NutritionGateway, NutritionHit, SpaceGateway, SpaceInfo, BrowserPush, PushGateway, ItemStore, VariantSource, PlanReader, PlanStore, PreferencesStore, UserRecipeStore, VariantReader, VariantRepository } from "./ports";
+import { CookSession, STALE_MS, type CookData, type CookTimerData } from "../domain/CookSession";
+import type { Clock, CookStore, LocalSlots, NutritionGateway, NutritionHit, SpaceGateway, SpaceInfo, BrowserPush, PushGateway, ItemStore, VariantSource, PlanReader, PlanStore, PreferencesStore, UserRecipeStore, VariantReader, VariantRepository } from "./ports";
 import type { RecipeDraft, UserRecipeBuilder } from "../domain/UserRecipeBuilder";
 
 /** Read side for recipes: browsing, searching, opening one with your edits applied. */
@@ -483,24 +483,114 @@ export class SpaceService {
   }
 }
 
-/** Cooking progress (done steps, running timers) for a recipe, kept on this device so it survives closing the app. */
-export class CookService {
-  constructor(private readonly slots: LocalSlots, private readonly notifier: ChangeNotifier, private readonly clock: Clock) {}
+/** "Cooking together" switched on for a recipe: from then on its progress lives in shared documents. */
+export interface CookTogetherDoc { together: boolean; run: number; by: string; }
+interface CookStepDoc { run: number; done: boolean; timer: CookTimerData | null; }
+interface CookPresenceDoc { run: number; step: number; at: number; }
+export interface CookPresence { who: string; step: number; at: number; }
 
-  private key(recipeId: string): string { return `cook-${recipeId}`; }
+/**
+ * Cooking progress (done steps, running timers) for a recipe. Alone it stays on this device; "cook together" puts it in
+ * the shared space, one document per step, so two people ticking different steps at the same moment never overwrite each other.
+ */
+export class CookService {
+  constructor(
+    private readonly slots: LocalSlots,
+    private readonly shared: CookStore,
+    private readonly notifier: ChangeNotifier,
+    private readonly clock: Clock,
+    private readonly email: () => string
+  ) {}
+
+  /** The name others see, the same one the server uses: the part of the address before the @. */
+  me(): string { return this.email().split("@")[0] || "me"; }
+  private meKey(): string { return this.me().replace(/[^A-Za-z0-9_-]/g, "").slice(0, 20) || "me"; }
+
+  private localKey(recipeId: string): string { return `cook-${recipeId}`; }
+
+  private togetherDoc(recipeId: string): CookTogetherDoc | null {
+    const d = this.shared.read(recipeId) as CookTogetherDoc | undefined;
+    return d?.together && this.clock.now() - d.run <= STALE_MS ? d : null;
+  }
+
+  isTogether(recipeId: string): boolean { return this.togetherDoc(recipeId) !== null; }
+  /** Who switched cooking together on. */
+  startedBy(recipeId: string): string | null { return this.togetherDoc(recipeId)?.by ?? null; }
 
   session(recipeId: string): CookSession {
-    return CookSession.fromJSON(this.slots.read(this.key(recipeId)) as Partial<CookData> | undefined, this.clock.now());
+    const t = this.togetherDoc(recipeId);
+    if (!t) return CookSession.fromJSON(this.slots.read(this.localKey(recipeId)) as Partial<CookData> | undefined, this.clock.now());
+    const steps = this.shared.keys(`${recipeId}.s`).flatMap((k) => {
+      const d = this.shared.read(k) as CookStepDoc | undefined;
+      const step = Number(k.slice(recipeId.length + 2));
+      return d && d.run === t.run && Number.isInteger(step) ? [{ step, done: d.done, timer: d.timer }] : [];
+    });
+    return CookSession.fromSteps(t.run, steps);
   }
 
-  update(recipeId: string, fn: (s: CookSession, now: number) => CookSession): void {
-    this.slots.write(this.key(recipeId), fn(this.session(recipeId), this.clock.now()).toJSON());
+  update(recipeId: string, fn: (s: CookSession, now: number, me: string) => CookSession): void {
+    const before = this.session(recipeId);
+    const after = fn(before, this.clock.now(), this.me());
+    const t = this.togetherDoc(recipeId);
+    if (t) this.writeSteps(recipeId, t.run, before, after);
+    else this.slots.write(this.localKey(recipeId), after.toJSON());
     this.notifier.notify();
   }
 
-  /** Forget this cook (done, or starting over). */
+  /** Only the steps that changed are written, so the other person's steps are left as they are. */
+  private writeSteps(recipeId: string, run: number, before: CookSession, after: CookSession): void {
+    for (const step of new Set([...before.touchedSteps, ...after.touchedSteps])) {
+      const a = after.stepState(step), b = before.stepState(step);
+      if (JSON.stringify(a) === JSON.stringify(b)) continue;
+      this.shared.write(`${recipeId}.s${step}`, { run, ...a } satisfies CookStepDoc);
+    }
+  }
+
+  /** Share this cook with the other person; what is already done and running comes along. */
+  startTogether(recipeId: string): void {
+    const now = this.clock.now();
+    const current = this.session(recipeId);
+    this.shared.write(recipeId, { together: true, run: now, by: this.me() } satisfies CookTogetherDoc);
+    this.writeSteps(recipeId, now, CookSession.fresh(now), current);
+    this.notifier.notify();
+  }
+
+  /** Back to cooking alone on this phone, keeping the progress so far. */
+  stopTogether(recipeId: string): void {
+    const t = this.togetherDoc(recipeId);
+    if (!t) return;
+    this.slots.write(this.localKey(recipeId), this.session(recipeId).toJSON());
+    this.shared.write(recipeId, { ...t, together: false } satisfies CookTogetherDoc);
+    this.notifier.notify();
+  }
+
+  /** Forget this cook (done, or starting over). Cooking together, it starts over for both. */
   restart(recipeId: string): void {
-    this.slots.write(this.key(recipeId), CookSession.fresh(this.clock.now()).toJSON());
+    const t = this.togetherDoc(recipeId);
+    if (t) this.shared.write(recipeId, { ...t, run: Math.max(this.clock.now(), t.run + 1) } satisfies CookTogetherDoc);
+    else this.slots.write(this.localKey(recipeId), CookSession.fresh(this.clock.now()).toJSON());
     this.notifier.notify();
+  }
+
+  /** Tell the other person which step this phone shows. Written only when it changes. */
+  present(recipeId: string, step: number): void {
+    const t = this.togetherDoc(recipeId);
+    if (!t) return;
+    const key = `${recipeId}.p.${this.meKey()}`;
+    const was = this.shared.read(key) as CookPresenceDoc | undefined;
+    if (was?.run === t.run && was.step === step) return;
+    this.shared.write(key, { run: t.run, step, at: this.clock.now() } satisfies CookPresenceDoc);
+  }
+
+  /** Where the others are, cooking together. */
+  others(recipeId: string): CookPresence[] {
+    const t = this.togetherDoc(recipeId);
+    if (!t) return [];
+    const prefix = `${recipeId}.p.`;
+    return this.shared.keys(prefix).flatMap((k) => {
+      const who = k.slice(prefix.length);
+      const d = this.shared.read(k) as CookPresenceDoc | undefined;
+      return d && d.run === t.run && who !== this.meKey() ? [{ who, step: d.step, at: d.at }] : [];
+    });
   }
 }

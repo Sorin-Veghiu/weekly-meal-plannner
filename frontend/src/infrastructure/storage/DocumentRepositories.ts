@@ -1,4 +1,4 @@
-import type { LocalSlots, ItemStore, VariantSource, PlanStore, PreferencesStore, SyncSettingsStore, UserRecipeStore, VariantRepository } from "../../application/ports";
+import type { CookStore, LocalSlots, ItemStore, VariantSource, PlanStore, PreferencesStore, SyncSettingsStore, UserRecipeStore, VariantRepository } from "../../application/ports";
 import type { Week } from "../../domain/Week";
 import type { ItemDoc } from "../../domain/ItemDoc";
 import type { UserRecipeDoc } from "../../domain/UserRecipe";
@@ -77,4 +77,12 @@ export class DocumentLocalSlots implements LocalSlots {
   constructor(private readonly cache: DocumentCache) {}
   read(key: string): unknown { return this.cache.get("local", key)?.data; }
   write(key: string, value: unknown): void { this.cache.put("local", key, value); }
+}
+
+/** Shared cooking progress: one small document per recipe, per step and per person, so two phones never overwrite each other. */
+export class DocumentCookStore implements CookStore {
+  constructor(private readonly cache: DocumentCache) {}
+  read(key: string): unknown { return this.cache.get("cook", key)?.data; }
+  write(key: string, value: unknown): void { this.cache.put("cook", key, value); }
+  keys(prefix: string): string[] { return this.cache.all().filter((d) => d.kind === "cook" && d.key.startsWith(prefix)).map((d) => d.key); }
 }

@@ -61,3 +61,81 @@ describe("CookService", () => {
     expect(s.cook.session("r1").isUntouched).toBe(true);
   });
 });
+
+import { CookService } from "../src/application/services";
+import { ChangeNotifier } from "../src/application/ChangeNotifier";
+import type { CookStore, LocalSlots } from "../src/application/ports";
+
+/** Two phones that see the same shared documents (what sync does, minus the delay). */
+function twoPhones() {
+  const docs = new Map<string, unknown>();
+  const shared: CookStore = { read: (k) => docs.get(k), write: (k, v) => void docs.set(k, structuredClone(v)), keys: (p) => [...docs.keys()].filter((k) => k.startsWith(p)) };
+  const local = (): LocalSlots => { const m = new Map<string, unknown>(); return { read: (k) => m.get(k), write: (k, v) => void m.set(k, v) }; };
+  const clock = new FakeClock();
+  const phone = (email: string) => new CookService(local(), shared, new ChangeNotifier(), clock, () => email);
+  return { ana: phone("ana@x.com"), bob: phone("bob@x.com"), docs, clock };
+}
+
+describe("cooking together", () => {
+  it("brings what is already done along, and both phones see the same steps and timers", () => {
+    const { ana, bob } = twoPhones();
+    ana.update("r1", (c, now, me) => c.toggleDone(0).start(3, 25, now, me));
+    expect(bob.session("r1").isUntouched).toBe(true); // alone, it stays on Ana's phone
+    ana.startTogether("r1");
+    expect(bob.isTogether("r1")).toBe(true);
+    expect(bob.session("r1").isDone(0)).toBe(true);
+    expect(bob.session("r1").timer(3)?.by).toBe("ana");
+  });
+
+  it("two people ticking different steps at the same time never undo each other", () => {
+    // each phone has its own copy; sync keeps the newest version of each document (last write wins, per document)
+    let seq = 0;
+    const store = (): CookStore & { m: Map<string, { v: unknown; at: number }> } => {
+      const m = new Map<string, { v: unknown; at: number }>();
+      return { m, read: (k) => m.get(k)?.v, write: (k, v) => void m.set(k, { v: structuredClone(v), at: ++seq }), keys: (p) => [...m.keys()].filter((k) => k.startsWith(p)) };
+    };
+    const sync = (a: ReturnType<typeof store>, b: ReturnType<typeof store>) => {
+      for (const k of new Set([...a.m.keys(), ...b.m.keys()])) {
+        const x = a.m.get(k), y = b.m.get(k);
+        const w = !x ? y! : !y ? x : x.at >= y.at ? x : y;
+        a.m.set(k, w); b.m.set(k, w);
+      }
+    };
+    const local = (): LocalSlots => { const m = new Map<string, unknown>(); return { read: (k) => m.get(k), write: (k, v) => void m.set(k, v) }; };
+    const clock = new FakeClock();
+    const sa = store(), sb = store();
+    const ana = new CookService(local(), sa, new ChangeNotifier(), clock, () => "ana@x.com");
+    const bob = new CookService(local(), sb, new ChangeNotifier(), clock, () => "bob@x.com");
+    ana.startTogether("r1");
+    sync(sa, sb);
+    ana.update("r1", (c) => c.toggleDone(4)); // before either phone has synced
+    bob.update("r1", (c, now, me) => c.toggleDone(5).start(6, 3, now, me));
+    sync(sa, sb);
+    for (const p of [ana, bob]) {
+      const c = p.session("r1");
+      expect([c.isDone(4), c.isDone(5), c.timer(6)?.by]).toEqual([true, true, "bob"]);
+    }
+  });
+
+  it("knows who started each timer, and where the other person is", () => {
+    const { ana, bob } = twoPhones();
+    ana.startTogether("r1");
+    bob.update("r1", (c, now, me) => c.start(5, 2, now, me));
+    expect(ana.session("r1").timer(5)?.by).toBe("bob");
+    bob.present("r1", 5);
+    expect(ana.others("r1")).toEqual([expect.objectContaining({ who: "bob", step: 5 })]);
+    expect(bob.others("r1")).toEqual([]);
+  });
+
+  it("cook alone again keeps the progress; start over clears it for both", () => {
+    const { ana, bob } = twoPhones();
+    ana.startTogether("r1");
+    bob.update("r1", (c) => c.toggleDone(2));
+    ana.restart("r1");
+    expect(bob.session("r1").isUntouched).toBe(true);
+    bob.update("r1", (c) => c.toggleDone(1));
+    bob.stopTogether("r1");
+    expect(ana.isTogether("r1")).toBe(false);
+    expect(bob.session("r1").isDone(1)).toBe(true);
+  });
+});

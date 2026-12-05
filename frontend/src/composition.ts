@@ -27,7 +27,7 @@ import { HttpSpaceGateway } from "./infrastructure/http/HttpSpaceGateway";
 import { HttpNutritionGateway } from "./infrastructure/http/HttpNutritionGateway";
 import { HttpSyncGateway } from "./infrastructure/http/HttpSyncGateway";
 import { DocumentCache } from "./infrastructure/storage/DocumentCache";
-import { DocumentLocalSlots, DocumentItemStore, DocumentPlanStore, DocumentPreferencesStore, DocumentSyncSettingsStore, DocumentUserRecipeStore, DocumentVariantRepository } from "./infrastructure/storage/DocumentRepositories";
+import { DocumentCookStore, DocumentLocalSlots, DocumentItemStore, DocumentPlanStore, DocumentPreferencesStore, DocumentSyncSettingsStore, DocumentUserRecipeStore, DocumentVariantRepository } from "./infrastructure/storage/DocumentRepositories";
 
 export interface AppServices {
   catalog: Catalog;
@@ -79,7 +79,8 @@ export async function compose(o: CompositionOptions): Promise<AppServices> {
   const recipes = new RecipeService(catalog, variantRepo, prefsStore, resolver, renderer, new DietaryAdvisor(catalog), new RecipeQuery(catalog), new KcalEstimator(catalog));
 
   const activity = new ActivityService(cache, new ChangeDescriber(catalog), new DocumentLocalSlots(cache), notifier, clock);
-  const sync = new SyncService(cache, o.gateway ?? new HttpSyncGateway(), new DocumentSyncSettingsStore(cache), notifier, clock, 2000, activity);
+  const syncSettings = new DocumentSyncSettingsStore(cache);
+  const sync = new SyncService(cache, o.gateway ?? new HttpSyncGateway(), syncSettings, notifier, clock, 2000, activity);
 
   return {
     catalog,
@@ -97,7 +98,7 @@ export async function compose(o: CompositionOptions): Promise<AppServices> {
     space: new SpaceService(o.spaceGateway ?? new HttpSpaceGateway(), () => sync.syncNow()),
     notifications: new NotificationService(o.browserPush ?? new BrowserPushClient(), o.pushGateway ?? new HttpPushGateway()),
     activity,
-    cook: new CookService(new DocumentLocalSlots(cache), notifier, clock),
+    cook: new CookService(new DocumentLocalSlots(cache), new DocumentCookStore(cache), notifier, clock, () => syncSettings.get().email),
     ingredients: new IngredientService(catalog, itemStore, notifier, variantRepo, userRecipeStore)
   };
 }

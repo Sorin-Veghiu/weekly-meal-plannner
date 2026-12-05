@@ -64,3 +64,18 @@ describe("what changed", () => {
     expect((await (await t.call("/api/sync", { user: ANA, body: { documents: [] } })).json()).activity[0].at).toBeLessThanOrEqual(t.clock.t);
   });
 });
+
+describe("cooking together", () => {
+  it("shares cooking progress, but only announces starting to cook together", async () => {
+    const t = await pair();
+    await t.call("/api/sync", { user: ANA, body: { documents: [doc("r1.s3", 10, { run: 1, done: true, timer: null }, "cook")] } });
+    await settle();
+    expect(t.pushSender.sent).toHaveLength(0);
+    const seen = await (await t.call("/api/sync", { user: BOB, body: { documents: [] } })).json();
+    expect(seen.documents.some((d: { kind: string; key: string }) => d.kind === "cook" && d.key === "r1.s3")).toBe(true);
+    t.clock.t += 20_000;
+    await t.call("/api/sync", { user: ANA, body: { documents: [doc("r1", 11, { together: true, run: 1, by: "ana" }, "cook")], activity: [entry("aaaaaaab1", "Gătește acum", "Cooking now", "/#/cook/r1")] } });
+    await settle();
+    expect(t.pushSender.sent[0]?.message.url).toBe("/#/cook/r1");
+  });
+});

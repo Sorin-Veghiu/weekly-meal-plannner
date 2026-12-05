@@ -30,14 +30,19 @@ export function CookScreen({ id, slot, go }: { id: string; slot?: number; go: (r
   useWakeLock(true);
 
   const session = s.cook.session(id);
+  const me = s.cook.me();
+  const together = s.cook.isTogether(id);
+  const signedIn = ["idle", "syncing", "offline"].includes(s.sync.getState().status);
+  /** only the person who started a timer hears it */
+  const isMine = (x: { by?: string }) => !x.by || x.by === me;
   const hasTimers = session.timers.length > 0;
   const now = useNow(hasTimers);
   const live = useRef({ i: 0, total: 0 });
 
   // A timer whose time is up: ring once, notify, and move on if you were still on that step.
-  const finishedKey = session.finished(now).map((x) => x.step).join(",");
+  const finishedKey = session.finished(now).filter(isMine).map((x) => x.step).join(",");
   useEffect(() => {
-    const fresh = session.finished(Date.now()).filter((x) => !rung.current.has(x.step));
+    const fresh = session.finished(Date.now()).filter(isMine).filter((x) => !rung.current.has(x.step));
     if (!fresh.length) return;
     for (const f of fresh) {
       rung.current.add(f.step);
@@ -52,6 +57,14 @@ export function CookScreen({ id, slot, go }: { id: string; slot?: number; go: (r
   }, [finishedKey]);
   useEffect(() => () => stopRinging(), []);
 
+  // cooking together: say which step this phone shows, and fetch the other person's progress every few seconds
+  useEffect(() => { if (together) s.cook.present(id, Math.min(i, Math.max(0, live.current.total - 1))); }, [s, id, i, together]);
+  useEffect(() => {
+    if (!together) return;
+    const tick = setInterval(() => { if (document.visibilityState === "visible") void s.sync.syncNow(); }, 4000);
+    return () => clearInterval(tick);
+  }, [s, together]);
+
   if (!s.catalog.hasRecipe(id)) return null;
 
   const entry = slot !== undefined ? s.plan.get().entry(slot) : null;
@@ -63,14 +76,15 @@ export function CookScreen({ id, slot, go }: { id: string; slot?: number; go: (r
   live.current = { i: idx, total: steps.length };
   const exit = () => go({ name: "recipe", id, slot });
 
-  const finished = session.finished(now);
+  const finished = session.finished(now).filter(isMine);
+  const others = s.cook.others(id);
   const act = (fn: Parameters<typeof s.cook.update>[1]) => s.cook.update(id, fn);
   const dismiss = (n: number, thenGo = false) => {
     rung.current.delete(n);
     act((c) => c.acknowledge(n));
     stopRinging();
     // others may still be ringing
-    if (s.cook.session(id).finished(Date.now()).length) startRinging();
+    if (s.cook.session(id).finished(Date.now()).filter(isMine).length) startRinging();
     if (thenGo) { const nx = s.cook.session(id).nextOpen(n, steps.length); if (nx !== null) setI(nx); }
   };
 
@@ -83,6 +97,7 @@ export function CookScreen({ id, slot, go }: { id: string; slot?: number; go: (r
     timer && timerState !== "finished" ? (
       <div className="timer-box big" role="timer" aria-live="polite">
         <strong>{t.timerRunning} {formatMs(session.leftMs(timer, now))}</strong>
+        {!isMine(timer) && <p className="small">{t.cookTimerBy(timer.by!)}</p>}
         <div className="row">
           {timerState === "running"
             ? <button type="button" className="btn ghost" onClick={() => act((c, n) => c.pause(idx, n))}>{t.pause}</button>
@@ -90,8 +105,8 @@ export function CookScreen({ id, slot, go }: { id: string; slot?: number; go: (r
           <button type="button" className="btn ghost" onClick={() => act((c) => c.cancel(idx))}>{t.reset}</button>
         </div>
       </div>
-    ) : timerState === "finished" ? null : (
-      <button type="button" className="btn timer big" onClick={() => { prepareAlarm(); act((c, n) => c.start(idx, step.timerMin!, n)); }}>
+    ) : timerState === "finished" ? (isMine(timer!) ? null : <p className="cue">⏱ {t.cookTimerDoneBy(timer!.by!)}</p>) : (
+      <button type="button" className="btn timer big" onClick={() => { prepareAlarm(); act((c, n, who) => c.start(idx, step.timerMin!, n, who)); }}>
         ⏱ {t.timer}: {step.timerMin} {t.min}
       </button>
     )
@@ -112,7 +127,16 @@ export function CookScreen({ id, slot, go }: { id: string; slot?: number; go: (r
       <div className="cook-bar">
         <button type="button" className="btn ghost" onClick={exit} aria-label={t.close}>✕</button>
         <span className="cook-title">{r.recipe.title[lang]} · {r.servings}</span>
+        {signedIn && !together && (
+          <button type="button" className="btn ghost together" onClick={() => s.cook.startTogether(id)} aria-label={t.cookTogether}>👥</button>
+        )}
       </div>
+      {together && (
+        <div className="together-bar" role="status">
+          <span>👥 <b>{t.cookTogetherOn}</b>{others.map((o) => <span key={o.who}> · {t.cookOtherOn(o.who, o.step + 1)}</span>)}</span>
+          <button type="button" className="link" onClick={() => s.cook.stopTogether(id)}>{t.cookTogetherStop}</button>
+        </div>
+      )}
 
       <nav className="step-strip" aria-label={t.cookSteps}>
         {steps.map((st, n) => {
@@ -149,7 +173,7 @@ export function CookScreen({ id, slot, go }: { id: string; slot?: number; go: (r
         <div className="timer-dock">
           {elsewhere.map((x) => (
             <button key={x.step} type="button" className="timer-pill" onClick={() => setI(x.step)}>
-              ⏱ {formatMs(session.leftMs(x, now))} · {t.timerPill(x.step + 1)}{x.endsAt === null ? ` · ${t.pause.toLowerCase()}` : ""}
+              ⏱ {formatMs(session.leftMs(x, now))} · {t.timerPill(x.step + 1)}{!isMine(x) ? ` (${x.by})` : ""}{x.endsAt === null ? ` · ${t.pause.toLowerCase()}` : ""}
             </button>
           ))}
         </div>

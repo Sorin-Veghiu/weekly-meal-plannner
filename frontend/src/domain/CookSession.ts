@@ -11,6 +11,8 @@ export interface CookTimerData {
   leftMs: number | null;
   /** the full length, for showing progress */
   totalMs: number;
+  /** who started it (cooking together): only that person hears it */
+  by?: string;
 }
 
 export interface CookData {
@@ -22,7 +24,7 @@ export interface CookData {
 
 export type TimerState = "running" | "paused" | "finished";
 
-const STALE_MS = 12 * 3600_000;
+export const STALE_MS = 12 * 3600_000;
 
 export class CookSession {
   private constructor(private readonly data: CookData) {}
@@ -59,9 +61,9 @@ export class CookSession {
   }
 
   /** Start (or restart) the timer of a step. Other steps' timers are left alone: that is the point. */
-  start(step: number, minutes: number, now: number): CookSession {
+  start(step: number, minutes: number, now: number, by?: string): CookSession {
     const total = Math.round(minutes * 60_000);
-    return this.withTimer({ step, endsAt: now + total, leftMs: null, totalMs: total });
+    return this.withTimer({ step, endsAt: now + total, leftMs: null, totalMs: total, ...(by ? { by } : {}) });
   }
 
   pause(step: number, now: number): CookSession {
@@ -99,6 +101,22 @@ export class CookSession {
     for (let i = from + 1; i < total; i++) if (!this.isDone(i)) return i;
     for (let i = 0; i < from; i++) if (!this.isDone(i)) return i;
     return null;
+  }
+
+  /** Every step that has something to say (done or a timer). */
+  get touchedSteps(): number[] { return [...new Set([...this.data.done, ...this.data.timers.map((t) => t.step)])]; }
+
+  /** One step's part, as stored when cooking together. */
+  stepState(step: number): { done: boolean; timer: CookTimerData | null } {
+    return { done: this.isDone(step), timer: this.timer(step) ?? null };
+  }
+
+  static fromSteps(startedAt: number, steps: { step: number; done: boolean; timer: CookTimerData | null }[]): CookSession {
+    return new CookSession({
+      startedAt,
+      done: steps.filter((x) => x.done).map((x) => x.step),
+      timers: steps.flatMap((x) => (x.timer ? [{ ...x.timer, step: x.step }] : []))
+    });
   }
 
   private withTimer(t: CookTimerData): CookSession {

@@ -272,3 +272,7 @@ ul.activity .when { font-size: 12px; opacity: .65; }
 .done-toggle.on { border-color: #4caf7a; color: #4caf7a; }
 button.link { background: none; border: 0; padding: 8px 0; color: inherit; text-decoration: underline; font: inherit; min-height: 36px; }
 @media (prefers-reduced-motion: reduce) { .chip-step.ring { animation: none; } }
+
+/* cooking together */
+.cook-bar .together { margin-left: auto; min-width: 48px; min-height: 48px; font-size: 20px; }
+.together-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; padding: 8px 12px; border-radius: 12px; background: var(--swb); margin: 6px 0; font-size: 15px; }

@@ -118,3 +118,14 @@ describe("telling the server and reading the history back", () => {
     expect(s.activity.entries()).toEqual([]);
   });
 });
+
+describe("cooking together in the history", () => {
+  it("announces starting to cook together, not each ticked step", async () => {
+    const { s } = await app();
+    s.cook.startTogether("r1");
+    s.cook.update("r1", (c) => c.toggleDone(2));
+    const title = s.catalog.recipe("r1").title.en;
+    expect(texts(s, "en")).toEqual([`Cooking ${title} now — open to cook together`]);
+    expect(s.activity.pending()[0]!.url).toBe("/#/cook/r1");
+  });
+});
