@@ -255,3 +255,20 @@ ul.activity .who { font-weight: 800; font-size: 13px; opacity: .75; }
 ul.activity .what { font-size: 16px; line-height: 1.35; }
 ul.activity .when { font-size: 12px; opacity: .65; }
 .badge-new { color: var(--paprika, #d9482b); }
+
+/* cooking mode: parallel steps */
+.step-strip { display: flex; gap: 8px; overflow-x: auto; padding: 4px 2px 8px; margin: 4px 0; scrollbar-width: none; }
+.step-strip::-webkit-scrollbar { display: none; }
+.chip-step { flex: 0 0 auto; min-width: 48px; min-height: 48px; border-radius: 24px; border: 2px solid var(--line, #3a4a41); background: transparent; color: inherit; font: inherit; font-weight: 800; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; padding: 0 10px; line-height: 1.05; }
+.chip-step small { font-size: 11px; font-variant-numeric: tabular-nums; font-weight: 700; }
+.chip-step.here { background: var(--acc); border-color: var(--acc); color: #fff; }
+.chip-step.ok { border-color: #4caf7a; color: #4caf7a; }
+.chip-step.ok.here { color: #fff; background: #2f8f5b; border-color: #2f8f5b; }
+.chip-step.busy { border-color: var(--acc); }
+.chip-step.ring { background: var(--acc); border-color: var(--acc); color: #fff; animation: pulse 1s infinite; }
+.timer-dock { display: grid; gap: 6px; }
+.timer-dock .timer-pill { margin: 0; }
+.done-toggle { width: 100%; min-height: 52px; margin-top: 14px; background: transparent; color: inherit; border: 2px solid var(--line, #3a4a41); }
+.done-toggle.on { border-color: #4caf7a; color: #4caf7a; }
+button.link { background: none; border: 0; padding: 8px 0; color: inherit; text-decoration: underline; font: inherit; min-height: 36px; }
+@media (prefers-reduced-motion: reduce) { .chip-step.ring { animation: none; } }
