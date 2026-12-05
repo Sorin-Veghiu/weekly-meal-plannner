@@ -5,7 +5,7 @@ import { MAX_SERVINGS, MIN_SERVINGS, type ResolvedIngredient, type ResolvedRecip
 import { NO_SIDE } from "../../domain/Recipe";
 import type { RenderedStep } from "../../domain/Step";
 import { useLang, useServices } from "../AppContext";
-import { GlossaryText, KcalBadge, Modal, Segmented, StepDetails, Stepper, Toast } from "../components/common";
+import { GlossaryText, KcalBadge, Modal, Pencil, Segmented, StepDetails, Stepper, Toast } from "../components/common";
 import { OfflineError, SignedOutError } from "../../application/ports";
 import { IngredientError } from "../../application/services";
 import { useToast, type Route } from "../hooks";
@@ -86,7 +86,7 @@ export function RecipeScreen({ id, slot, go }: { id: string; slot?: number; go: 
 
       <div className="section-head">
         <h4>{t.ingredients} ({r.servings})</h4>
-        <button type="button" className="btn ghost small-btn" onClick={() => setEditing(!editing)}>{editing ? `✓ ${t.doneEditing}` : `✎ ${t.editIngredients}`}</button>
+        <Pencil on={editing} label={editing ? t.doneEditing : t.editIngredients} onClick={() => setEditing(!editing)} inline />
       </div>
       <ul className="ing">
         {r.ingredients.map((i) => <IngredientRow key={i.slot} ing={i} editing={editing} recipeId={id} factor={r.factor} />)}
@@ -123,9 +123,13 @@ export function RecipeScreen({ id, slot, go }: { id: string; slot?: number; go: 
   );
 }
 
-function IngredientRow({ ing, editing, recipeId, factor }: { ing: ResolvedIngredient; editing: boolean; recipeId: string; factor: number }) {
+function IngredientRow({ ing, editing: editingAll, recipeId, factor }: { ing: ResolvedIngredient; editing: boolean; recipeId: string; factor: number }) {
   const s = useServices();
   const { lang, t } = useLang();
+  // the pencil in the corner of one ingredient opens just that one; the one by the heading opens all of them
+  const [openOne, setOpenOne] = useState(false);
+  const editing = editingAll || openOne;
+  const editable = ing.slot !== "panOil";
   const label = ing.customName ?? (ing.itemId ? s.catalog.itemName(ing.itemId, lang) : "");
   const shelf = ing.itemId ? s.catalog.item(ing.itemId).shelf : "";
   const update = (fn: Parameters<typeof s.variants.update>[1]) => s.variants.update(recipeId, fn);
@@ -140,7 +144,8 @@ function IngredientRow({ ing, editing, recipeId, factor }: { ing: ResolvedIngred
 
   if (ing.omitted && !editing) return null;
   return (
-    <li className={`${ing.changed ? "changed" : ""} ${ing.omitted ? "omitted" : ""}`}>
+    <li className={`${ing.changed ? "changed" : ""} ${ing.omitted ? "omitted" : ""} ${editable ? "has-pencil" : ""}`}>
+      {editable && <Pencil on={editing} label={editing ? t.doneEditing : t.editIngredient} onClick={() => setOpenOne(!openOne)} disabled={editingAll} />}
       <span className="q">{ing.omitted ? "–" : ing.quantity.format(lang)}</span>
       <span className="n">
         {ing.omitted ? <s>{omittedName || t.leaveOut}</s> : label}
@@ -253,15 +258,15 @@ function StepItem({ step, index, recipeId }: { step: RenderedStep; index: number
   const [showOrig, setShowOrig] = useState(false);
   const [draft, setDraft] = useState(step.text);
   return (
-    <li className="step">
+    <li className={`step ${step.key !== "intro" ? "has-pencil" : ""}`}>
+      {step.key !== "intro" && <Pencil label={t.editStep} onClick={() => { setDraft(step.text); setEdit(true); }} />}
       <span className="num" aria-hidden>{index === 0 ? "★" : index}</span>
       <div className="body">
         <h5>{step.title}</h5>
         <StepDetails step={step} />
-        {step.key !== "intro" && (
+        {step.key !== "intro" && step.edited && (
           <div className="row">
-            <button type="button" className="link" onClick={() => { setDraft(step.text); setEdit(true); }}>✎ {t.editStep}</button>
-            {step.edited && <button type="button" className="link" onClick={() => setShowOrig(!showOrig)}>{t.showOriginal}</button>}
+            <button type="button" className="link" onClick={() => setShowOrig(!showOrig)}>{t.showOriginal}</button>
           </div>
         )}
         {showOrig && <p className="small muted orig">{t.original}: {step.originalText}</p>}

@@ -69,6 +69,17 @@ export function Modal({ title, children, onClose }: { title: string; children: R
   );
 }
 
+/** A small pencil in the corner of a part you can edit. `inline` sits in a heading row instead of a corner. */
+export function Pencil({ label, onClick, on = false, inline = false, disabled = false }: {
+  label: string; onClick: () => void; on?: boolean; inline?: boolean; disabled?: boolean;
+}) {
+  return (
+    <button type="button" className={`pencil ${inline ? "inline" : ""} ${on ? "on" : ""}`} aria-label={label} title={label} aria-pressed={on} disabled={disabled} onClick={onClick}>
+      <span aria-hidden>{on ? "✓" : "✎"}</span>
+    </button>
+  );
+}
+
 /** The running / paused / finished timer box (shared by the recipe page and cook mode). */
 export function TimerBox({ c, rang, big = false, onReset, onStopSound }: {
   c: ReturnType<typeof useCountdown>; rang: boolean; big?: boolean; onReset: () => void; onStopSound: () => void;
