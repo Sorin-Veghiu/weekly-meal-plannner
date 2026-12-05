@@ -10,8 +10,13 @@ export interface IngredientOption {
 
 export interface IngredientSlot {
   readonly slot: string;
-  /** options[0] is the recipe's default (already reflux-friendly). */
+  /** options[0] is the recipe's own choice; it can be "leave out" when the ingredient is a reflux trigger. */
   readonly options: readonly IngredientOption[];
+  /**
+   * What is used until the person chooses. A trigger the recipe would leave out is kept (the first real option):
+   * the app marks it and the person decides whether to keep, change or remove it.
+   */
+  readonly defaultIndex: number;
 }
 
 export const NO_SIDE = "none";
@@ -28,7 +33,8 @@ export class Recipe {
     this.slots = seed.ingredients.map((ing) => {
       const primary: OptionSeed = ing.omit ? { omit: true } : { item: ing.item, amount: ing.amount, unit: ing.unit };
       const all = [primary, ...(ing.alts ?? [])];
-      return { slot: ing.slot, options: all.map((o) => Recipe.toOption(o, ing.amount ?? null, ing.unit ?? null, canon)) };
+      const defaultIndex = ing.omit && (ing.alts ?? []).some((a) => !a.omit && a.item) ? all.findIndex((o) => !o.omit && o.item) : 0;
+      return { slot: ing.slot, options: all.map((o) => Recipe.toOption(o, ing.amount ?? null, ing.unit ?? null, canon)), defaultIndex };
     });
     const unique = (ids: string[]) => [...new Set(ids.map(canon))];
     this.proteinSpec = seed.protein && { ...seed.protein, options: unique(seed.protein.options) };

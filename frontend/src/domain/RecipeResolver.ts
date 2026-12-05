@@ -23,6 +23,8 @@ export interface ResolvedIngredient {
   readonly customGramsPerUnit?: number;
   readonly quantity: Quantity;
   readonly optionIndex: number;
+  /** the option used when the person has not chosen one */
+  readonly defaultIndex?: number;
   readonly options: readonly IngredientOption[];
   /** user picked something other than the recipe default */
   readonly changed: boolean;
@@ -80,7 +82,7 @@ export class RecipeResolver {
     }
 
     for (const slot of recipe.slots) {
-      const index = Math.min(variant.choice(slot.slot), slot.options.length - 1);
+      const index = Math.min(variant.chosen(slot.slot) ?? slot.defaultIndex, slot.options.length - 1);
       const option = slot.options[index];
       const removed = variant.isRemoved(slot.slot);
       const override = variant.amount(slot.slot);
@@ -92,9 +94,9 @@ export class RecipeResolver {
         slot: slot.slot,
         itemId,
         quantity: qty,
-        optionIndex: index,
+        optionIndex: index, defaultIndex: slot.defaultIndex,
         options: slot.options,
-        changed: index !== 0 || removed || override !== undefined || !!swapped,
+        changed: index !== slot.defaultIndex || removed || override !== undefined || !!swapped,
         omitted: itemId === null,
         custom: false,
         kind: "ingredient",

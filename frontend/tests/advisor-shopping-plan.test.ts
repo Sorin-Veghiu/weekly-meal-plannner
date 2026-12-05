@@ -14,11 +14,16 @@ const advisor = new DietaryAdvisor(catalog);
 const builder = new ShoppingListBuilder(catalog, new ShelfNameResolver(catalog));
 
 describe("DietaryAdvisor", () => {
-  it("lists triggers avoided by default and none present", () => {
+  it("keeps triggers by default and lists them as present", () => {
     const o = advisor.observe(resolver.resolve(catalog.recipe("r1"), RecipeVariant.empty("r1")), "en");
-    expect(o.present).toEqual([]);
+    expect(o.present.map((p) => p.tag)).toContain("citrus");
+  });
+
+  it("lists triggers the user left out", () => {
+    const o = advisor.observe(resolver.resolve(catalog.recipe("r1"), RecipeVariant.empty("r1").withChoice("lime", 0, 1)), "en");
     const tags = o.avoided.map((a) => a.tag);
-    expect(tags).toEqual(expect.arrayContaining(["citrus", "garlic", "onion"]));
+    expect(tags).toContain("citrus");
+    expect(o.present.map((p) => p.tag)).not.toContain("citrus");
     expect(o.intro).toMatch(/reflux/);
   });
 
@@ -43,7 +48,7 @@ describe("ShoppingListBuilder", () => {
   });
 
   it("skips omitted items and tap water, includes custom ones", () => {
-    const v = RecipeVariant.empty("r1").withCustom({ id: "c1", name: "Avocado", amount: 1, unit: "pc" });
+    const v = RecipeVariant.empty("r1").withChoice("lime", 0, 1).withCustom({ id: "c1", name: "Avocado", amount: 1, unit: "pc" });
     const lines = builder.build([resolver.resolve(catalog.recipe("r1"), v)], "en");
     expect(lines.some((l) => l.key === "lime")).toBe(false);
     expect(lines.some((l) => l.name === "Avocado")).toBe(true);

@@ -5,7 +5,8 @@ import { MAX_SERVINGS, MIN_SERVINGS, type ResolvedIngredient, type ResolvedRecip
 import { NO_SIDE } from "../../domain/Recipe";
 import type { RenderedStep } from "../../domain/Step";
 import { useLang, useServices } from "../AppContext";
-import { GlossaryText, KcalBadge, Modal, Pencil, Segmented, StepDetails, Stepper, Toast } from "../components/common";
+import { GlossaryText, KcalBadge, Modal, Pencil, Segmented, SensitivityIcons, StepDetails, Stepper, Toast } from "../components/common";
+import { INTOLERANCE_NOTES, SENSITIVITIES, type Sensitivity } from "../../domain/Sensitivity";
 import { OfflineError, SignedOutError } from "../../application/ports";
 import { IngredientError } from "../../application/services";
 import { useToast, type Route } from "../hooks";
@@ -15,7 +16,7 @@ export function RecipeScreen({ id, slot, go }: { id: string; slot?: number; go: 
   const s = useServices();
   const { lang, t } = useLang();
   const [editing, setEditing] = useState(false);
-  const [meal, setMeal] = useState(2);
+  const [meal, setMeal] = useState<number | null>(null);
   const [toast, showToast] = useToast();
   if (!s.catalog.hasRecipe(id)) return <p className="empty">404</p>;
 
@@ -23,7 +24,6 @@ export function RecipeScreen({ id, slot, go }: { id: string; slot?: number; go: 
   const planEntry = slot !== undefined ? plan.entry(slot) : null;
   const r = s.recipes.resolve(id, planEntry?.recipeId === id ? planEntry.servings : undefined);
   const steps = s.recipes.steps(r, lang);
-  const obs = s.recipes.observation(r, lang);
   const recipe = r.recipe;
   const name = (itemId: string) => s.catalog.itemName(itemId, lang);
   const update = (fn: Parameters<typeof s.variants.update>[1]) => s.variants.update(id, fn);
@@ -38,6 +38,8 @@ export function RecipeScreen({ id, slot, go }: { id: string; slot?: number; go: 
       <div className="detail-bar">
         <button type="button" className="btn ghost" onClick={() => history.length > 1 ? history.back() : go({ name: "recipes" })}>← {t.back}</button>
         <span className="spacer" />
+        <button type="button" className={`btn ghost heart${s.favourites.isMine(id) ? " on" : ""}`} aria-pressed={s.favourites.isMine(id)} aria-label={t.favToggle}
+          onClick={() => showToast(s.favourites.toggle(id) ? t.favAdded : t.favRemoved)}>{s.favourites.isMine(id) ? "♥" : "♡"}</button>
         <button type="button" className="btn" onClick={() => go({ name: "cook", id, slot })}>▶ {t.startCooking}</button>
       </div>
 
@@ -64,27 +66,21 @@ export function RecipeScreen({ id, slot, go }: { id: string; slot?: number; go: 
                 <button key={k} type="button" aria-pressed={meal === k} className={meal === k ? "on" : ""} onClick={() => setMeal(k)}>{m}</button>
               ))}
             </div>
-            <div className="days">
-              {t.daysShort.map((d, i) => {
-                const at = slotOf(i, meal);
-                const on = plan.entry(at)?.recipeId === id;
-                return <button key={i} type="button" aria-pressed={on} aria-label={`${t.days[i]}, ${t.meals[meal]}`} className={on ? "on" : ""}
-                  onClick={() => { s.plan.toggleSlot(at, id, r.servings); showToast(on ? t.removed : `${t.added}: ${t.days[i]}, ${t.meals[meal].toLowerCase()}`); }}>{d}</button>;
-              })}
-            </div></div>
+            {meal === null ? <p className="small muted">{t.pickMealFirst}</p> : (
+              <div className="days">
+                {t.daysShort.map((d, i) => {
+                  const at = slotOf(i, meal);
+                  const on = plan.entry(at)?.recipeId === id;
+                  return <button key={i} type="button" aria-pressed={on} aria-label={`${t.days[i]}, ${t.meals[meal]}`} className={on ? "on" : ""}
+                    onClick={() => { s.plan.toggleSlot(at, id, r.servings); showToast(on ? t.removed : `${t.added}: ${t.days[i]}, ${t.meals[meal].toLowerCase()}`); }}>{d}</button>;
+                })}
+              </div>
+            )}</div>
         )}
         <ProposeMeal recipeId={id} servings={r.servings} onSent={showToast} />
       </div>
 
-      <details className="reflux" open={obs.present.length > 0}>
-        <summary>🩺 {t.refluxTitle}{obs.present.length > 0 ? " ⚠" : ""}</summary>
-        <p>{obs.intro}</p>
-        {obs.present.length > 0
-          ? <><p className="warn"><b>{t.refluxPresent}</b></p><ul>{obs.present.map((p) => <li key={p.tag}><b>{p.items.join(", ")}</b> — {p.note}</li>)}</ul></>
-          : <p>✓ {t.refluxAllGood}</p>}
-        {obs.avoided.length > 0 && <><p>{t.refluxAvoided}</p><ul>{obs.avoided.map((a) => <li key={a.tag}><b>{a.items.join(", ")}</b> — {a.note}</li>)}</ul></>}
-        <ul className="small">{obs.tips.map((x, i) => <li key={i}>{x}</li>)}</ul>
-      </details>
+      <SensitivityLegend r={r} />
 
       <div className="section-head">
         <h4>{t.ingredients} ({r.servings})</h4>
@@ -151,7 +147,7 @@ function IngredientRow({ ing, editing: editingAll, recipeId, factor }: { ing: Re
       <span className="q">{ing.omitted ? "–" : ing.quantity.format(lang)}</span>
       <span className="n">
         {ing.omitted ? <s>{omittedName || t.leaveOut}</s> : label}
-        {ing.irritant && !ing.omitted && <span className="warn" title={t.irritantFlag}> ⚠</span>}
+        {!ing.omitted && <SensitivityIcons itemId={ing.itemId} />}
         {shelf && !ing.omitted && <span className="de">{shelf}</span>}
         {editing && (
           <span className="edit">
@@ -160,9 +156,9 @@ function IngredientRow({ ing, editing: editingAll, recipeId, factor }: { ing: Re
                 {ing.options.map((o, idx) => idx !== firstSame(idx) ? null : (
                   <button key={idx} type="button" role="radio" aria-checked={idx === chosenIdx && !removed}
                     className={idx === chosenIdx && !removed ? "on" : ""}
-                    onClick={() => update((v) => v.withRemoved(ing.slot, false).withChoice(ing.slot, idx))}>
+                    onClick={() => update((v) => v.withRemoved(ing.slot, false).withChoice(ing.slot, idx, ing.defaultIndex ?? 0))}>
                     {o.itemId ? s.catalog.itemName(o.itemId, lang) : t.leaveOut}
-                    {o.itemId && s.catalog.item(o.itemId).irritant ? " ⚠" : ""}
+                    <SensitivityIcons itemId={o.itemId} />
                   </button>
                 ))}
               </span>
@@ -368,5 +364,36 @@ function NutritionRow({ ing, missing, recipeId }: { ing: ResolvedIngredient; mis
         </ul>
       )}
     </div>
+  );
+}
+
+/** Which marked ingredients this version contains, what each icon means, and that the choice is the person's. */
+function SensitivityLegend({ r }: { r: ResolvedRecipe }) {
+  const s = useServices();
+  const { lang, t } = useLang();
+  const found = new Map<Sensitivity, string[]>();
+  for (const i of r.ingredients) {
+    if (i.omitted || !i.itemId) continue;
+    for (const tag of s.sensitivity.of(i.itemId)) found.set(tag, [...(found.get(tag) ?? []), s.catalog.itemName(i.itemId, lang)]);
+  }
+  const notes = s.catalog.dietary.tags as Record<string, { ro: string; en: string }>;
+  const note = (tag: Sensitivity) => (tag in INTOLERANCE_NOTES ? INTOLERANCE_NOTES[tag as keyof typeof INTOLERANCE_NOTES] : notes[tag])?.[lang] ?? "";
+  const rows = [...found.entries()].sort(([a], [b]) => (SENSITIVITIES[a].group === SENSITIVITIES[b].group ? 0 : SENSITIVITIES[a].group === "reflux" ? -1 : 1));
+  return (
+    <details className="reflux" open={rows.length > 0}>
+      <summary>🩺 {t.sensTitle}{rows.length > 0 ? ` · ${rows.map(([tag]) => SENSITIVITIES[tag].icon).join(" ")}` : ""}</summary>
+      <p>{s.catalog.dietary.intro[lang]}</p>
+      {rows.length === 0 ? <p>✓ {t.sensNone}</p> : (
+        <ul className="legend">
+          {rows.map(([tag, items]) => (
+            <li key={tag}>
+              <span className="ico" aria-hidden>{SENSITIVITIES[tag].icon}</span>
+              <span><b>{SENSITIVITIES[tag].name[lang]}</b>{SENSITIVITIES[tag].group === "reflux" ? ` · ${t.sensReflux}` : ""}: {[...new Set(items)].join(", ")}. <span className="muted">{note(tag)}</span></span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <ul className="small">{s.catalog.dietary.general.map((g, k) => <li key={k}>{g[lang]}</li>)}</ul>
+    </details>
   );
 }

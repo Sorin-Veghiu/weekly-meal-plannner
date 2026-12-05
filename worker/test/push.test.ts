@@ -46,29 +46,29 @@ describe("telling the other person about a change", () => {
     await t.call("/api/push/subscribe", { user: BOB, body: PHONE(2) });
     await t.call("/api/push/subscribe", { user: ANA, body: PHONE(1) });
     await t.call("/api/sync", { user: BOB, body: { documents: [doc("user", 1, { lang: "en" }, "prefs")] } });
-    await t.call("/api/sync", { user: ANA, body: { documents: [doc("w2026-W50", 10, { v: 1 }, "plan")] } });
+    await t.call("/api/sync", { user: ANA, body: { documents: [doc("w2026-W50", 10, { v: 1 }, "plan")], activity: [{ id: `act-${Math.random().toString(36).slice(2, 12)}`, at: 1, ro: "ro text", en: "en text", url: "/#/plan" }] } });
     await settle();
     expect(t.pushSender.sent).toHaveLength(1);
     expect(t.pushSender.sent[0].to.endpoint).toBe(PHONE(2).endpoint);
-    expect(t.pushSender.sent[0].message).toMatchObject({ title: "Weekly Meal Planner", body: "ana changed the meal plan.", url: "/#/plan" });
+    expect(t.pushSender.sent[0].message).toMatchObject({ title: "Weekly Meal Planner", body: "ana: en text", url: "/#/plan" });
   });
 
   it("works the other way round, and defaults to Romanian", async () => {
     const t = await pair();
     await t.call("/api/push/subscribe", { user: ANA, body: PHONE(1) });
-    await t.call("/api/sync", { user: BOB, body: { documents: [doc("u-x", 10, { v: 1 }, "recipe")] } });
+    await t.call("/api/sync", { user: BOB, body: { documents: [doc("u-x", 10, { v: 1 }, "recipe")], activity: [{ id: `act-${Math.random().toString(36).slice(2, 12)}`, at: 1, ro: "ro text", en: "en text", url: "/#/plan" }] } });
     await settle();
-    expect(t.pushSender.sent[0].message.body).toBe("bob a modificat rețetele.");
+    expect(t.pushSender.sent[0].message.body).toBe("bob: ro text");
   });
 
   it("sends one message per burst, then again after the quiet period", async () => {
     const t = await pair();
     await t.call("/api/push/subscribe", { user: BOB, body: PHONE(2) });
-    for (let i = 0; i < 3; i++) await t.call("/api/sync", { user: ANA, body: { documents: [doc("w2026-W50", 10 + i, { v: i }, "plan")] } });
+    for (let i = 0; i < 3; i++) await t.call("/api/sync", { user: ANA, body: { documents: [doc("w2026-W50", 10 + i, { v: i }, "plan")], activity: [{ id: `act-${Math.random().toString(36).slice(2, 12)}`, at: 1, ro: "ro text", en: "en text", url: "/#/plan" }] } });
     await settle();
     expect(t.pushSender.sent).toHaveLength(1);
     t.clock.t += 16_000;
-    await t.call("/api/sync", { user: ANA, body: { documents: [doc("w2026-W50", 99, { v: 9 }, "plan")] } });
+    await t.call("/api/sync", { user: ANA, body: { documents: [doc("w2026-W50", 99, { v: 9 }, "plan")], activity: [{ id: `act-${Math.random().toString(36).slice(2, 12)}`, at: 1, ro: "ro text", en: "en text", url: "/#/plan" }] } });
     await settle();
     expect(t.pushSender.sent).toHaveLength(2);
   });
@@ -84,15 +84,28 @@ describe("telling the other person about a change", () => {
     expect(row).toMatchObject({ status: 201, outcome: "sent" });
   });
 
+  it("stays quiet when a phone re-sends what the server already has, or sends no description", async () => {
+    const t = await pair();
+    await t.call("/api/push/subscribe", { user: BOB, body: PHONE(2) });
+    await t.call("/api/sync", { user: ANA, body: { documents: [doc("w2026-W50", 10, { v: 1 }, "plan")] } }); // no description
+    await settle();
+    expect(t.pushSender.sent).toHaveLength(0);
+    t.clock.t += 60_000;
+    // cooking together: one cooking step is new, the plan is re-sent unchanged; the app describes nothing
+    await t.call("/api/sync", { user: ANA, body: { documents: [doc("w2026-W50", 10, { v: 1 }, "plan"), doc("r4.s3", 20, { run: 1, done: true, timer: null }, "cook")] } });
+    await settle();
+    expect(t.pushSender.sent).toHaveLength(0);
+  });
+
   it("stays quiet for private data, when nobody else is in the space, and for people who did not agree", async () => {
     const solo = setup();
     await solo.call("/api/push/subscribe", { user: ANA, body: PHONE(1) });
-    await solo.call("/api/sync", { user: ANA, body: { documents: [doc("w2026-W50", 10, {}, "plan")] } });
+    await solo.call("/api/sync", { user: ANA, body: { documents: [doc("w2026-W50", 10, {}, "plan")], activity: [{ id: `act-${Math.random().toString(36).slice(2, 12)}`, at: 1, ro: "ro text", en: "en text", url: "/#/plan" }] } });
     const t = await pair();
     await t.call("/api/push/subscribe", { user: BOB, body: PHONE(2) });
     await t.call("/api/sync", { user: ANA, body: { documents: [doc("user", 10, { lang: "en" }, "prefs")] } });
     const none = await pair();
-    await none.call("/api/sync", { user: ANA, body: { documents: [doc("w2026-W50", 10, {}, "plan")] } });
+    await none.call("/api/sync", { user: ANA, body: { documents: [doc("w2026-W50", 10, {}, "plan")], activity: [{ id: `act-${Math.random().toString(36).slice(2, 12)}`, at: 1, ro: "ro text", en: "en text", url: "/#/plan" }] } });
     await settle();
     expect(solo.pushSender.sent).toHaveLength(0);
     expect(t.pushSender.sent).toHaveLength(0);
@@ -103,7 +116,7 @@ describe("telling the other person about a change", () => {
     const t = await pair();
     await t.call("/api/push/subscribe", { user: BOB, body: PHONE(2) });
     t.pushSender.outcome = "gone";
-    const res = await t.call("/api/sync", { user: ANA, body: { documents: [doc("w2026-W50", 10, {}, "plan")] } });
+    const res = await t.call("/api/sync", { user: ANA, body: { documents: [doc("w2026-W50", 10, {}, "plan")], activity: [{ id: `act-${Math.random().toString(36).slice(2, 12)}`, at: 1, ro: "ro text", en: "en text", url: "/#/plan" }] } });
     await settle();
     expect(res.status).toBe(200);
     expect((await (await t.call("/api/push", { user: BOB })).json()).enabled).toBe(false);

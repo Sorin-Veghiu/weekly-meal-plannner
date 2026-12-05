@@ -2,7 +2,7 @@ import type { Catalog } from "./Catalog";
 import type { Lang } from "./Localized";
 import type { ResolvedRecipe } from "./RecipeResolver";
 
-export type RecipeFilter = "all" | "fav" | "chicken" | "beef" | "pork" | "veg" | "bread" | "mine";
+export type RecipeFilter = "all" | "fav" | "common" | "chicken" | "beef" | "pork" | "veg" | "bread" | "mine";
 
 export interface RecipeMatch {
   resolved: ResolvedRecipe;
@@ -13,10 +13,16 @@ export interface RecipeMatch {
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 /** Search by ingredient (in either language) plus category filters. */
+export interface Favourites { mine: ReadonlySet<string>; common: ReadonlySet<string>; }
+const NO_FAVS: Favourites = { mine: new Set(), common: new Set() };
+
 export class RecipeQuery {
+  private favs: Favourites = NO_FAVS;
   constructor(private readonly catalog: Catalog) {}
 
-  run(all: readonly ResolvedRecipe[], text: string, filter: RecipeFilter, lang: Lang): RecipeMatch[] {
+  /** `favs`: my favourites, and everyone's in the shared space. */
+  run(all: readonly ResolvedRecipe[], text: string, filter: RecipeFilter, lang: Lang, favs: Favourites = NO_FAVS): RecipeMatch[] {
+    this.favs = favs;
     const q = norm(text.trim());
     const out: RecipeMatch[] = [];
     for (const r of all) {
@@ -40,7 +46,8 @@ export class RecipeQuery {
   private passesFilter(r: ResolvedRecipe, f: RecipeFilter): boolean {
     switch (f) {
       case "all": return true;
-      case "fav": return r.recipe.isFavourite;
+      case "fav": return this.favs.mine.has(r.recipe.id);
+      case "common": return this.favs.common.has(r.recipe.id);
       case "bread": return r.recipe.isBread;
       case "mine": return r.recipe.isUser;
       case "veg": return !r.recipe.protein && !r.recipe.isBread && !r.recipe.isUser;

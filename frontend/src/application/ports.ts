@@ -10,7 +10,7 @@ import type { RecipeVariant } from "../domain/RecipeVariant";
 import type { UserRecipeDoc, UserRecipeSource } from "../domain/UserRecipe";
 import type { ItemDoc, ItemDocSource } from "../domain/ItemDoc";
 
-export type DocumentKind = "variant" | "plan" | "prefs" | "recipe" | "item" | "cook" | "proposal" | "local";
+export type DocumentKind = "variant" | "plan" | "prefs" | "recipe" | "item" | "cook" | "proposal" | "fav" | "local";
 
 /** The unit of storage and sync. `local` documents never leave the device. */
 export interface StoredDocument {

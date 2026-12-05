@@ -38,6 +38,15 @@ export class SyncService {
 
   getState(): SyncState { return this.state; }
 
+  /**
+   * Is there an account behind this copy of the app? True once this device has signed in, also while offline,
+   * signed out or after a failed sync: shared features keep working and catch up at the next successful sync.
+   */
+  hasAccount(): boolean {
+    if (this.serverless) return false;
+    return !!this.settings.get().email || ["idle", "syncing", "offline", "error", "signedOut"].includes(this.state.status);
+  }
+
   schedule(): void {
     if (this.serverless || this.state.status === "signedOut") return;
     clearTimeout(this.timer);

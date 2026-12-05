@@ -6,6 +6,7 @@ import { useToast, type Route } from "../hooks";
 
 export function PlanScreen({ go }: { go: (r: Route) => void }) {
   const s = useServices();
+  const favs = s.favourites.mine();
   const { lang, t } = useLang();
   const [toast, showToast] = useToast();
   const plan = s.plan.get();
@@ -38,7 +39,7 @@ export function PlanScreen({ go }: { go: (r: Route) => void }) {
                     else s.plan.clearSlot(i);
                   }}>
                     <option value="">{t.pick}</option>
-                    {s.catalog.recipes.filter((x) => !x.isBread).map((x) => <option key={x.id} value={x.id}>{x.isFavourite ? "★ " : ""}{x.title[lang]}</option>)}
+                    {s.catalog.recipes.filter((x) => !x.isBread).map((x) => <option key={x.id} value={x.id}>{favs.has(x.id) ? "♥ " : ""}{x.title[lang]}</option>)}
                   </select>
                   {r && (
                     <div className="prow-extra">

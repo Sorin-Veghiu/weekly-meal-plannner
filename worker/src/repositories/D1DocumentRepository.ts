@@ -21,7 +21,7 @@ export class D1DocumentRepository implements DocumentRepository {
     return new Set(results.map((r) => `${r.kind}/${r.key}`));
   }
 
-  async upsertNewer(userId: string, docs: StoredDocument[]): Promise<number> {
+  async upsertNewer(userId: string, docs: StoredDocument[]): Promise<{ written: number; kinds: string[] }> {
     // Every statement is scoped by user_id taken from the verified identity, never from the request body.
     const stmt = this.db.prepare(
       `INSERT INTO documents (user_id, kind, key, data, updated_at) VALUES (?1, ?2, ?3, ?4, ?5)
@@ -29,12 +29,12 @@ export class D1DocumentRepository implements DocumentRepository {
        WHERE excluded.updated_at > documents.updated_at`
     );
     let written = 0;
+    const kinds = new Set<string>();
     for (let i = 0; i < docs.length; i += CHUNK) {
-      const results = await this.db.batch(
-        docs.slice(i, i + CHUNK).map((d) => stmt.bind(userId, d.kind, d.key, JSON.stringify(d.data), d.updatedAt))
-      );
-      written += results.reduce((n, r) => n + (r.meta.changes ?? 0), 0);
+      const chunk = docs.slice(i, i + CHUNK);
+      const results = await this.db.batch(chunk.map((d) => stmt.bind(userId, d.kind, d.key, JSON.stringify(d.data), d.updatedAt)));
+      results.forEach((r, k) => { if ((r.meta.changes ?? 0) > 0) { written++; kinds.add(chunk[k]!.kind); } });
     }
-    return written;
+    return { written, kinds: [...kinds] };
   }
 }

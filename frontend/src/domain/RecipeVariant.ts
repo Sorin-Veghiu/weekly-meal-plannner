@@ -62,6 +62,8 @@ export class RecipeVariant {
   get custom(): readonly CustomIngredient[] { return this.data.custom; }
 
   choice(slot: string): number { return this.data.choices[slot] ?? 0; }
+  /** The option the person picked, if they picked one. */
+  chosen(slot: string): number | undefined { return this.data.choices[slot]; }
   amount(slot: string): number | undefined { return this.data.amounts[slot]; }
   swap(slot: string): string | undefined { return this.data.swaps?.[slot]; }
   get swappedSlots(): string[] { return Object.keys(this.data.swaps ?? {}); }
@@ -78,9 +80,10 @@ export class RecipeVariant {
   withSide(itemId: string): RecipeVariant { return this.with({ side: itemId }); }
   withServings(n: number): RecipeVariant { return this.with({ servings: n }); }
 
-  withChoice(slot: string, index: number): RecipeVariant {
+  /** Choose option `index`; choosing the slot's default (`defaultIndex`) clears the choice. */
+  withChoice(slot: string, index: number, defaultIndex = 0): RecipeVariant {
     const choices = { ...this.data.choices, [slot]: index };
-    if (index === 0) delete choices[slot];
+    if (index === defaultIndex) delete choices[slot];
     const amounts = { ...this.data.amounts };
     delete amounts[slot]; // a new option comes with its own default amount
     return this.with({ choices, amounts });

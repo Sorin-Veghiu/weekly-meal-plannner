@@ -1,3 +1,4 @@
+import { SENSITIVITIES } from "../../domain/Sensitivity";
 import { useEffect, useState, type ReactNode } from "react";
 import type { Localized } from "../../domain/Localized";
 import type { ResolvedRecipe } from "../../domain/RecipeResolver";
@@ -167,4 +168,18 @@ export function KcalBadge({ r }: { r: ResolvedRecipe }) {
   const k = s.recipes.kcal(r);
   if (k.perServing === null) return null;
   return <span title={k.partial ? t.kcalPartial : undefined}>{k.partial ? "≥" : "≈"} {k.perServing} {t.kcal}</span>;
+}
+
+/** The little icons that mark reflux triggers and intolerances on an ingredient. */
+export function SensitivityIcons({ itemId }: { itemId: string | null | undefined }) {
+  const s = useServices();
+  const { lang } = useLang();
+  if (!itemId) return null;
+  const tags = s.sensitivity.of(itemId);
+  if (!tags.length) return null;
+  return (
+    <span className="sens">
+      {tags.map((tag) => <span key={tag} role="img" title={SENSITIVITIES[tag].name[lang]} aria-label={SENSITIVITIES[tag].name[lang]}>{SENSITIVITIES[tag].icon}</span>)}
+    </span>
+  );
 }

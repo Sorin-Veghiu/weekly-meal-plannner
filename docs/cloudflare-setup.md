@@ -14,8 +14,7 @@ Phone / laptop ──► Cloudflare Access (login page, email code)
                   D1 database  (users, documents — every row belongs to one person)
 ```
 
-Nothing here costs money on Cloudflare's free plans at this size [Likely — check the current limits for
-Workers, D1 and Zero Trust on cloudflare.com before relying on it].
+Cloudflare's free plans should cover this size of use. Check the current limits for Workers, D1 and Zero Trust on cloudflare.com.
 
 ## Before you start
 
@@ -114,7 +113,7 @@ In the app: Settings → Shared space → enter their email → Invite. They ope
 
 ## Notifications
 
-Settings → Notifications → "Turn on notifications" on each phone. The other person then gets a notification when someone changes the shared plan or recipes (at most one every 10 minutes per person).
+Settings → Notifications → "Turn on notifications" on each phone. The other person then gets a notification saying who changed what in the shared plan or recipes.
 
 - **iPhone:** only works for the app added to the Home Screen (Share → Add to Home Screen) and opened from there, on iOS 16.4 or newer.
 - **Nothing to configure:** the server creates its own sending key the first time it is needed and keeps it in the database (table `push_keys`). It is not in the repository and there is no secret to set in the dashboard.
