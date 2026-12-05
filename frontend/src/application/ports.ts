@@ -74,6 +74,27 @@ export interface DocumentSet {
 export interface NutritionHit { name: string; kcal100: number; }
 export interface NutritionGateway { search(query: string): Promise<NutritionHit[]>; }
 
+/** The server's side of notifications: which key to subscribe with, and which phones are registered. */
+export interface PushGateway {
+  publicKey(): Promise<string>;
+  register(sub: { endpoint: string; p256dh: string; auth: string }): Promise<void>;
+  unregister(endpoint: string): Promise<void>;
+  /** Does the server hold a phone for this person? */
+  enabled(): Promise<boolean>;
+}
+
+/** What this phone/browser can do about notifications. */
+export type PushSupport = "ok" | "needs-install" | "unsupported";
+export interface BrowserPush {
+  support(): PushSupport;
+  permission(): "default" | "granted" | "denied";
+  /** Asks the person (must be called from a tap). */
+  requestPermission(): Promise<"default" | "granted" | "denied">;
+  current(): Promise<{ endpoint: string } | null>;
+  subscribe(publicKey: string): Promise<{ endpoint: string; p256dh: string; auth: string }>;
+  unsubscribe(): Promise<string | null>;
+}
+
 /** The people you share plans, recipes and shopping with. */
 export interface SpaceInfo {
   role: "none" | "owner" | "member";

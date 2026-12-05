@@ -49,6 +49,30 @@ export interface DocumentRepository {
   upsertNewer(userId: string, docs: StoredDocument[]): Promise<number>;
 }
 
+export interface PushSubscriptionRow { endpoint: string; p256dh: string; auth: string; }
+
+export interface PushRepository {
+  save(userId: string, sub: PushSubscriptionRow, now: number): Promise<void>;
+  /** Forgets one phone; only if it belongs to this person. */
+  remove(userId: string, endpoint: string): Promise<void>;
+  /** Forgets a dead address (the push service said it is gone). */
+  forget(endpoint: string): Promise<void>;
+  forUser(userId: string): Promise<PushSubscriptionRow[]>;
+  countForUser(userId: string): Promise<number>;
+  /** The language the person chose in the app, or null. */
+  languageOf(userId: string): Promise<string | null>;
+  vapid(): Promise<{ publicKey: string; privateJwk: string } | null>;
+  /** Keeps the first key pair if two requests race. */
+  saveVapid(publicKey: string, privateJwk: string, now: number): Promise<void>;
+  /** True (and records it) when this sender has not caused a notification within `windowMs`. */
+  tryThrottle(senderId: string, now: number, windowMs: number): Promise<boolean>;
+}
+
+/** Sends one notification to one phone. */
+export interface PushSender { send(target: PushSubscriptionRow, message: PushMessage, nowMs: number): Promise<"sent" | "gone" | "failed">; }
+
+export interface PushMessage { title: string; body: string; url: string; tag: string; }
+
 /** Looks a food up in an online nutrition database. Throws ServiceError(502) if the database cannot be reached. */
 export interface NutritionLookup { search(query: string): Promise<NutritionHit[]>; }
 

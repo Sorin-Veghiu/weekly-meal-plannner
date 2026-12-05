@@ -44,7 +44,7 @@ export class SyncService {
   }
 
   /** Store whatever is newer, then return everything the user can see so the device can catch up. */
-  async sync(user: User, incoming: StoredDocument[]): Promise<{ accepted: number; documents: StoredDocument[] }> {
+  async sync(user: User, incoming: StoredDocument[]): Promise<{ accepted: number; documents: StoredDocument[]; shared?: { scope: string; kinds: string[] } }> {
     if (incoming.length > LIMITS.maxDocsPerRequest) throw new ServiceError(413, "too_many_documents");
     const { shared, own, split } = await this.scopes(user);
     const ceiling = this.clock.now() + MAX_CLOCK_AHEAD_MS;
@@ -62,6 +62,7 @@ export class SyncService {
     for (const [scope, docs] of targets) {
       accepted += await this.docs.upsertNewer(scope, docs.map((d) => ({ ...d, updatedAt: Math.min(d.updatedAt, ceiling) })));
     }
-    return { accepted, documents: await this.list(user) };
+    const sharedKinds = [...new Set(incoming.filter((d) => SHARED_KINDS.includes(d.kind)).map((d) => d.kind))];
+    return { accepted, documents: await this.list(user), ...(accepted > 0 && sharedKinds.length ? { shared: { scope: shared, kinds: sharedKinds } } : {}) };
   }
 }

@@ -3,8 +3,8 @@
  * Everything else depends on interfaces (ports) and receives collaborators via constructors.
  */
 import { ChangeNotifier } from "./application/ChangeNotifier";
-import { type Clock, type NutritionGateway, type PersistentDocumentStore, type SpaceGateway, type SyncGateway, systemClock } from "./application/ports";
-import { IngredientService, NutritionService, PlanService, SpaceService, PreferencesService, RecipeService, ShoppingService, UserRecipeService, VariantService } from "./application/services";
+import { type BrowserPush, type Clock, type NutritionGateway, type PersistentDocumentStore, type PushGateway, type SpaceGateway, type SyncGateway, systemClock } from "./application/ports";
+import { IngredientService, NotificationService, NutritionService, PlanService, SpaceService, PreferencesService, RecipeService, ShoppingService, UserRecipeService, VariantService } from "./application/services";
 import { BackupService, SyncService } from "./application/SyncService";
 import { Catalog } from "./domain/Catalog";
 import { CookingMethodRegistry } from "./domain/cooking/CookingMethodRegistry";
@@ -19,6 +19,8 @@ import { ShelfNameResolver } from "./domain/ShelfNameResolver";
 import { ShoppingListBuilder } from "./domain/ShoppingListBuilder";
 import { StepRenderer } from "./domain/StepRenderer";
 import type { SeedBundle } from "./domain/SeedTypes";
+import { HttpPushGateway } from "./infrastructure/http/HttpPushGateway";
+import { BrowserPushClient } from "./infrastructure/browser/BrowserPush";
 import { HttpSpaceGateway } from "./infrastructure/http/HttpSpaceGateway";
 import { HttpNutritionGateway } from "./infrastructure/http/HttpNutritionGateway";
 import { HttpSyncGateway } from "./infrastructure/http/HttpSyncGateway";
@@ -39,6 +41,7 @@ export interface AppServices {
   userRecipes: UserRecipeService;
   nutrition: NutritionService;
   space: SpaceService;
+  notifications: NotificationService;
   ingredients: IngredientService;
 }
 
@@ -48,6 +51,8 @@ export interface CompositionOptions {
   gateway?: SyncGateway;
   nutritionGateway?: NutritionGateway;
   spaceGateway?: SpaceGateway;
+  browserPush?: BrowserPush;
+  pushGateway?: PushGateway;
   clock?: Clock;
   methods?: CookingMethodRegistry;
 }
@@ -85,6 +90,7 @@ export async function compose(o: CompositionOptions): Promise<AppServices> {
     userRecipes: new UserRecipeService(userRecipeStore, new UserRecipeBuilder(catalog, new RecipeTextParser()), notifier),
     nutrition: new NutritionService(o.nutritionGateway ?? new HttpNutritionGateway()),
     space: new SpaceService(o.spaceGateway ?? new HttpSpaceGateway(), () => sync.syncNow()),
+    notifications: new NotificationService(o.browserPush ?? new BrowserPushClient(), o.pushGateway ?? new HttpPushGateway()),
     ingredients: new IngredientService(catalog, itemStore, notifier, variantRepo, userRecipeStore)
   };
 }
