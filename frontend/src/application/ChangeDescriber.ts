@@ -46,6 +46,7 @@ export class ChangeDescriber {
       case "recipe": return this.recipe(doc, prev);
       case "item": return this.item(doc, prev);
       case "cook": return this.cook(doc, prev);
+      case "proposal": return this.proposal(doc, prev);
       default: return [];
     }
   }
@@ -125,6 +126,26 @@ export class ChangeDescriber {
     const url = a.deleted ? "/#/" : `/#/recipe/${encodeURIComponent(a.recipe.id)}`;
     const verb = a.deleted ? { ro: "a șters rețeta", en: "deleted the recipe" } : !b || b.deleted ? { ro: "a adăugat rețeta", en: "added the recipe" } : { ro: "a modificat rețeta", en: "changed the recipe" };
     return [{ topic: `recipe:${a.recipe.id}`, url, ...both((l) => `${verb[l]} ${title[l]}`.replace(/^./, (c) => c.toUpperCase())) }];
+  }
+
+  private proposal(doc: StoredDocument, prev: StoredDocument | undefined): Described[] {
+    const a = doc.data as { week: string; slot: number; recipeId: string; status: string; at: number };
+    const b = prev?.data as { status?: string; at?: number } | undefined;
+    const fresh = a.status === "open" && (!b || b.at !== a.at || b.status !== "open");
+    if (!fresh && a.status === b?.status) return [];
+    const title = this.recipeTitle(a.recipeId);
+    const where = both((l) => `${DAYS[dayOf(a.slot)]![l]}, ${MEAL[MEALS[mealOf(a.slot)]!]![l]}`);
+    const text: Record<string, Localized> = {
+      open: both((l) => (l === "ro" ? `Propune ${title.ro} pentru ${where.ro.toLowerCase()} — accepți?` : `Suggests ${title.en} for ${where.en} — OK?`)),
+      accepted: both((l) => (l === "ro" ? `A acceptat ${title.ro} pentru ${where.ro.toLowerCase()}` : `Accepted ${title.en} for ${where.en}`)),
+      declined: both((l) => (l === "ro" ? `A refuzat ${title.ro} pentru ${where.ro.toLowerCase()}` : `Declined ${title.en} for ${where.en}`)),
+      withdrawn: both((l) => (l === "ro" ? `A retras propunerea ${title.ro} pentru ${where.ro.toLowerCase()}` : `Withdrew the suggestion of ${title.en} for ${where.en}`))
+    };
+    const t = text[a.status];
+    if (!t) return [];
+    // "accepted" shares its topic with the plan change it causes, so the history shows only the answer
+    const topic = a.status === "accepted" ? `plan:${a.week}:${a.slot}` : `proposal:${doc.key}`;
+    return [{ topic, url: "/#/plan", ...t }];
   }
 
   /** Only switching "cook together" on is news; ticking steps and timers is not. */
