@@ -1,20 +1,50 @@
 {
   "intro": {
-    "ro": "Rețeta e gândită să fie blândă cu refluxul gastric: fără roșii, citrice, ceapă crudă, usturoi, muștar, oțet sau iute în varianta de bază, fără prăjit în mult ulei, porții moderate.",
-    "en": "This recipe is set up to be gentle on acid reflux: no tomatoes, citrus, raw onion, garlic, mustard, vinegar or chili in the default version, no deep-frying, moderate portions."
+    "ro": "Ingredientele care pot deranja pe cineva cu reflux gastric sau cu o intoleranță sunt marcate cu o iconiță. Nimic nu e scos automat: tu decizi dacă le păstrezi, le schimbi sau le scoți (✎ la ingrediente).",
+    "en": "Ingredients that may bother someone with acid reflux or an intolerance are marked with an icon. Nothing is removed for you: you decide whether to keep, change or remove them (✎ on the ingredients)."
   },
   "tags": {
-    "tomato": { "ro": "Roșiile sunt acide și sunt unul dintre cei mai frecvenți declanșatori de reflux.", "en": "Tomatoes are acidic and one of the most common reflux triggers." },
-    "citrus": { "ro": "Lămâia și lime-ul sunt acide și pot provoca arsuri.", "en": "Lemon and lime are acidic and can cause heartburn." },
-    "onion": { "ro": "Ceapa crudă relaxează valva stomacului; partea verde a cepei verzi e de obicei tolerată.", "en": "Raw onion relaxes the stomach valve; the green part of spring onion is usually tolerated." },
-    "garlic": { "ro": "Usturoiul (inclusiv pudra) poate declanșa refluxul la multe persoane.", "en": "Garlic (powder included) triggers reflux for many people." },
-    "mustard": { "ro": "Muștarul conține oțet și e ușor iute.", "en": "Mustard contains vinegar and is mildly hot." },
-    "vinegar": { "ro": "Oțetul (și balsamicul) e acid.", "en": "Vinegar (balsamic too) is acidic." },
-    "chili": { "ro": "Iuteala irită esofagul.", "en": "Chili heat irritates the oesophagus." },
-    "fat": { "ro": "Mâncarea grasă încetinește golirea stomacului.", "en": "Fatty food slows stomach emptying." }
+    "tomato": {
+      "ro": "Roșiile sunt acide și sunt unul dintre cei mai frecvenți declanșatori de reflux.",
+      "en": "Tomatoes are acidic and one of the most common reflux triggers."
+    },
+    "citrus": {
+      "ro": "Lămâia și lime-ul sunt acide și pot provoca arsuri.",
+      "en": "Lemon and lime are acidic and can cause heartburn."
+    },
+    "onion": {
+      "ro": "Ceapa crudă relaxează valva stomacului; partea verde a cepei verzi e de obicei tolerată.",
+      "en": "Raw onion relaxes the stomach valve; the green part of spring onion is usually tolerated."
+    },
+    "garlic": {
+      "ro": "Usturoiul (inclusiv pudra) poate declanșa refluxul la multe persoane.",
+      "en": "Garlic (powder included) triggers reflux for many people."
+    },
+    "mustard": {
+      "ro": "Muștarul conține oțet și e ușor iute.",
+      "en": "Mustard contains vinegar and is mildly hot."
+    },
+    "vinegar": {
+      "ro": "Oțetul (și balsamicul) e acid.",
+      "en": "Vinegar (balsamic too) is acidic."
+    },
+    "chili": {
+      "ro": "Iuteala irită esofagul.",
+      "en": "Chili heat irritates the oesophagus."
+    },
+    "fat": {
+      "ro": "Mâncarea grasă încetinește golirea stomacului.",
+      "en": "Fatty food slows stomach emptying."
+    }
   },
   "general": [
-    { "ro": "Mănâncă cu cel puțin 3 ore înainte de culcare.", "en": "Eat at least 3 hours before lying down." },
-    { "ro": "Porții potrivite: mai bine o porție mică și o gustare după, decât o farfurie foarte plină.", "en": "Moderate portions: better a smaller plate and a snack later than one very full plate." }
+    {
+      "ro": "Mănâncă cu cel puțin 3 ore înainte de culcare.",
+      "en": "Eat at least 3 hours before lying down."
+    },
+    {
+      "ro": "Porții potrivite: mai bine o porție mică și o gustare după, decât o farfurie foarte plină.",
+      "en": "Moderate portions: better a smaller plate and a snack later than one very full plate."
+    }
   ]
 }

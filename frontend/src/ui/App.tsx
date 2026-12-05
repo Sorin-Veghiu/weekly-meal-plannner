@@ -20,7 +20,7 @@ export function App() {
   const [route, go] = useRoute();
   useRevision();
   const planCount = s.plan.get().filledCount;
-  const syncing = !["off", "signedOut"].includes(s.sync.getState().status);
+  const syncing = s.sync.hasAccount();
   const unread = s.activity.unread();
 
   useEffect(() => { document.documentElement.lang = lang; document.title = t.appName; }, [lang, t.appName]);

@@ -46,7 +46,8 @@ export interface DocumentRepository {
   /** "kind/key" of everything the user has, for quota checks. */
   keys(userId: string): Promise<Set<string>>;
   /** Writes each document only if it is newer than what is stored. Returns how many were written. */
-  upsertNewer(userId: string, docs: StoredDocument[]): Promise<number>;
+  /** Stores what is newer; says how many were stored and of which kinds. */
+  upsertNewer(userId: string, docs: StoredDocument[]): Promise<{ written: number; kinds: string[] }>;
 }
 
 export interface PushSubscriptionRow { endpoint: string; p256dh: string; auth: string; }

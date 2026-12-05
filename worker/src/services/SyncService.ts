@@ -54,15 +54,19 @@ export class SyncService {
       : [[own, incoming]];
 
     let accepted = 0;
+    const changedKinds = new Set<string>();
     for (const [scope, docs] of targets) {
       const existing = await this.docs.keys(scope);
       const fresh = new Set(docs.map((d) => `${d.kind}/${d.key}`).filter((k) => !existing.has(k)));
       if (existing.size + fresh.size > LIMITS.maxDocsPerUser) throw new ServiceError(413, "quota_exceeded");
     }
     for (const [scope, docs] of targets) {
-      accepted += await this.docs.upsertNewer(scope, docs.map((d) => ({ ...d, updatedAt: Math.min(d.updatedAt, ceiling) })));
+      const r = await this.docs.upsertNewer(scope, docs.map((d) => ({ ...d, updatedAt: Math.min(d.updatedAt, ceiling) })));
+      accepted += r.written;
+      r.kinds.forEach((k) => changedKinds.add(k));
     }
-    const sharedKinds = [...new Set(incoming.filter((d) => SHARED_KINDS.includes(d.kind)).map((d) => d.kind))];
+    // only what was really stored counts: a phone re-sending everything it has must not look like a change
+    const sharedKinds = [...changedKinds].filter((k) => (SHARED_KINDS as readonly string[]).includes(k));
     return { accepted, documents: await this.list(user), ...(accepted > 0 && sharedKinds.length ? { shared: { scope: shared, kinds: sharedKinds } } : {}) };
   }
 }

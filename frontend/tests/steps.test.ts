@@ -36,7 +36,7 @@ describe("StepRenderer", () => {
 
   it("skips steps for left-out ingredients and shows them when chosen", () => {
     const recipe = catalog.recipe("r1");
-    const without = renderer.render(resolver.resolve(recipe, RecipeVariant.empty("r1")), "en");
+    const without = renderer.render(resolver.resolve(recipe, RecipeVariant.empty("r1").withChoice("lime", 0, 1)), "en");
     expect(without.some((s) => /lime/i.test(s.title))).toBe(false);
     const withLime = renderer.render(resolver.resolve(recipe, RecipeVariant.empty("r1").withChoice("lime", 1)), "en");
     expect(withLime.some((s) => /lime/i.test(s.title))).toBe(true);

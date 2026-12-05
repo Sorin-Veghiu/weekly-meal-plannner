@@ -11,8 +11,10 @@ describe("RecipeResolver", () => {
     expect(r.servings).toBe(2);
     expect(r.proteinId).toBe("chicken_breast");
     expect(find(r, "protein").quantity.amount).toBe(350);
-    expect(find(r, "lime").omitted).toBe(true);
-    expect(find(r, "onion").itemId).toBe("spring_onion_green");
+    expect(find(r, "lime").omitted).toBe(false);
+    expect(find(r, "lime").itemId).toBe("lime");
+    expect(find(r, "lime").changed).toBe(false);
+    expect(resolver.resolve(r1, RecipeVariant.empty("r1").withChoice("lime", 0, 1)).ingredients.find((i) => i.slot === "lime")!.omitted).toBe(true);
   });
 
   it("scales every quantity with servings", () => {

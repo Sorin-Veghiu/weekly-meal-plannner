@@ -1,4 +1,4 @@
-import { QUIET_KINDS, type ActivityInput } from "../../../shared/contract";
+import type { ActivityInput } from "../../../shared/contract";
 import type { PushMessage, PushReport, PushSubscriptionRow, PushRepository, PushSender, SpaceRepository, User, UserRepository } from "../ports";
 import { ServiceError } from "../ports";
 
@@ -15,8 +15,8 @@ export function isPushEndpoint(endpoint: string): boolean {
 }
 
 const TEXT = {
-  ro: { title: "Planificator de mese", plan: "planul de mese", recipes: "rețetele", both: "planul și rețetele", did: (who: string, what: string) => `${who} a modificat ${what}.` },
-  en: { title: "Weekly Meal Planner", plan: "the meal plan", recipes: "the recipes", both: "the plan and the recipes", did: (who: string, what: string) => `${who} changed ${what}.` }
+  ro: { title: "Weekly Meal Planner" },
+  en: { title: "Weekly Meal Planner" }
 } as const;
 
 export interface SharedChange { scope: string; kinds: string[]; /** what the sender says they changed (may be empty for older apps) */ entries?: ActivityInput[]; }
@@ -79,26 +79,21 @@ export class PushService {
   /** Tell the other people in the space that `sender` changed something. Never throws: a failed notification must not fail a save. */
   async notifySpaceChange(sender: User, change: SharedChange): Promise<void> {
     try {
-      // ticking a cooking step is not worth a notification; starting to cook together is (the app describes that)
-      if (!change.entries?.length && change.kinds.every((k) => (QUIET_KINDS as readonly string[]).includes(k))) return;
+      // no description of what changed = nothing worth telling (a phone catching up, ticking a cooking step, an old app)
+      if (!change.entries?.length) return;
       const owner = await this.users.findById(change.scope);
       const members = await this.spaces.members(change.scope);
       const others = [...(owner ? [owner] : []), ...members].filter((u) => u.id !== sender.id);
       if (!others.length) return;
       if (!(await this.repo.tryThrottle(sender.id, this.clock.now(), this.windowMs))) return;
 
-      const plan = change.kinds.includes("plan");
-      const recipes = change.kinds.some((k) => k !== "plan");
       const who = sender.email.split("@")[0];
       for (const person of others) {
         const subs = await this.repo.forUser(person.id);
         if (!subs.length) continue;
         const lang = (await this.repo.languageOf(person.id)) === "en" ? "en" : "ro";
         const t = TEXT[lang];
-        const entries = change.entries ?? [];
-        const message: PushMessage = entries.length
-          ? describe(who, entries, lang, t.title)
-          : { title: t.title, body: t.did(who, plan && recipes ? t.both : plan ? t.plan : t.recipes), url: plan ? "/#/plan" : "/#/", tag: "space-change" };
+        const message = describe(who, change.entries, lang, t.title);
         await Promise.all(subs.map((s) => this.deliver(person.id, s, message)));
       }
     } catch (e) {

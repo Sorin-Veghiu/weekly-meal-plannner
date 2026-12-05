@@ -1,5 +1,4 @@
-/* Visual language carried over from "Cine rapide": basil green band, paprika accent,
-   saffron support, Outfit. Bottom tab bar for one-handed phone use. */
+/* Basil green band, paprika accent, saffron support, Outfit. Bottom tab bar for one-handed phone use. */
 :root {
   color-scheme: light dark;
   --bg: #ffffff; --ink: #16201a; --mut: #5d6b62; --band: #1e6b45; --band-ink: #ffffff;
@@ -268,8 +267,10 @@ ul.activity .when { font-size: 12px; opacity: .65; }
 .chip-step.ring { background: var(--acc); border-color: var(--acc); color: #fff; animation: pulse 1s infinite; }
 .timer-dock { display: grid; gap: 6px; }
 .timer-dock .timer-pill { margin: 0; }
-.done-toggle { width: 100%; min-height: 52px; margin-top: 14px; background: transparent; color: inherit; border: 2px solid var(--line, #3a4a41); }
-.done-toggle.on { border-color: #4caf7a; color: #4caf7a; }
+.done-toggle { width: 100%; min-height: 56px; margin-top: 14px; background: transparent; color: inherit; border: 2px solid var(--line, #3a4a41); display: flex; align-items: center; justify-content: center; gap: 12px; }
+.done-toggle .cbox { width: 28px; height: 28px; border-radius: 8px; border: 2.5px solid currentColor; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; }
+.done-toggle.on { border-color: #3fa86e; color: #3fa86e; }
+.done-toggle.on .cbox { background: #3fa86e; border-color: #3fa86e; color: #fff; }
 button.link { background: none; border: 0; padding: 8px 0; color: inherit; text-decoration: underline; font: inherit; min-height: 36px; }
 @media (prefers-reduced-motion: reduce) { .chip-step.ring { animation: none; } }
 
@@ -287,3 +288,13 @@ button.link { background: none; border: 0; padding: 8px 0; color: inherit; text-
 .proposal .row { display: flex; flex-wrap: wrap; gap: 8px; }
 .proposal .row .btn { min-height: 44px; }
 .seg.wrap { flex-wrap: wrap; }
+
+/* favourites */
+.detail-bar .heart { min-width: 48px; min-height: 48px; font-size: 22px; color: var(--acc); }
+.card .liked { display: inline-block; margin-top: 6px; font-size: 13px; font-weight: 700; color: var(--acc); }
+
+/* reflux & intolerance marks */
+.sens { display: inline-flex; gap: 2px; margin-left: 6px; font-size: 15px; vertical-align: middle; }
+ul.legend { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 8px; }
+ul.legend li { display: flex; gap: 10px; align-items: flex-start; line-height: 1.4; }
+ul.legend .ico { font-size: 22px; line-height: 1.2; flex: 0 0 auto; }

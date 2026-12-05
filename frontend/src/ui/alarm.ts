@@ -16,8 +16,33 @@ function audio(): AudioContext | null {
   } catch { return null; }
 }
 
+/**
+ * Safari's Audio Session API: "playback" lets the alarm sound even when the iPhone's silent switch is on
+ * (like a music app). Notifications from the system still follow the silent switch; no web app can change that.
+ */
+function loudSession(): void {
+  try {
+    const n = navigator as Navigator & { audioSession?: { type: string } };
+    if (n.audioSession) n.audioSession.type = "playback";
+  } catch { /* older iOS */ }
+}
+
+let out: AudioNode | null = null;
+/** Everything goes through a compressor and a gain, so the beeps are as loud as the speaker allows without crackling. */
+function output(c: AudioContext): AudioNode {
+  if (out) return out;
+  const comp = c.createDynamicsCompressor();
+  comp.threshold.value = -6; comp.knee.value = 0; comp.ratio.value = 12; comp.attack.value = 0.002; comp.release.value = 0.1;
+  const gain = c.createGain();
+  gain.gain.value = 1.6;
+  comp.connect(gain); gain.connect(c.destination);
+  out = comp;
+  return out;
+}
+
 /** Call from a tap: unlocks sound and asks once for permission to show a notification. */
 export function prepareAlarm(): void {
+  loudSession();
   const c = audio();
   if (c) {
     void c.resume().catch(() => undefined);
@@ -31,30 +56,37 @@ export function prepareAlarm(): void {
   try { if ("Notification" in window && Notification.permission === "default") void Notification.requestPermission(); } catch { /* ignore */ }
 }
 
+/** One burst: four sharp two-tone beeps, the pattern of a kitchen alarm clock. */
 function chime(): void {
   const c = audio();
   if (c) {
+    loudSession();
     void c.resume().catch(() => undefined);
-    [0, 0.35, 0.7].forEach((at, i) => {
-      const o = c.createOscillator(), g = c.createGain();
-      o.type = "sine"; o.frequency.value = i === 2 ? 1175 : 880;
-      o.connect(g); g.connect(c.destination);
-      const t0 = c.currentTime + at;
-      g.gain.setValueAtTime(0.0001, t0);
-      g.gain.exponentialRampToValueAtTime(0.4, t0 + 0.03);
-      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.3);
-      o.start(t0); o.stop(t0 + 0.32);
-    });
+    const dest = output(c);
+    for (let i = 0; i < 4; i++) {
+      const t0 = c.currentTime + i * 0.22;
+      // a square wave sounds much louder than a sine at the same level, and a second tone an octave and a half up cuts through kitchen noise
+      for (const [freq, type, level] of [[1046, "square", 0.35], [1568, "triangle", 0.5]] as const) {
+        const o = c.createOscillator(), g = c.createGain();
+        o.type = type; o.frequency.value = freq;
+        o.connect(g); g.connect(dest);
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.exponentialRampToValueAtTime(level, t0 + 0.01);
+        g.gain.setValueAtTime(level, t0 + 0.14);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.17);
+        o.start(t0); o.stop(t0 + 0.18);
+      }
+    }
   }
-  try { navigator.vibrate?.([250, 120, 250, 120, 250]); } catch { /* not supported (iOS) */ }
+  try { navigator.vibrate?.([300, 100, 300, 100, 300, 100, 300]); } catch { /* not supported (iOS) */ }
 }
 
-/** Ring every couple of seconds until `stopRinging` (or 45 s), so it is hard to miss with floury hands. */
+/** Ring until `stopRinging` (or a minute and a half), so it is hard to miss with floury hands. */
 export function startRinging(): void {
   stopRinging();
   chime();
-  ringing = setInterval(chime, 2200);
-  stopAt = setTimeout(stopRinging, 45_000);
+  ringing = setInterval(chime, 1300);
+  stopAt = setTimeout(stopRinging, 90_000);
 }
 
 export function stopRinging(): void {

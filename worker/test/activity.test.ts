@@ -54,12 +54,15 @@ describe("what changed", () => {
     expect((await (await t.call("/api/sync", { user: "eve@x.com", body: { documents: [] } })).json()).activity).toEqual([]);
   });
 
-  it("refuses text that could send someone outside the app, and clamps a time in the future", async () => {
+  it("drops text that could send someone outside the app (keeping the save), shortens long text, and clamps a time in the future", async () => {
     const t = await pair();
     for (const url of ["https://evil.example.com", "/#/../x?y", "javascript:alert(1)", "/plan"]) {
-      const res = await t.call("/api/sync", { user: ANA, body: { documents: [], activity: [entry("aaaaaaaa1", "a", "a", url)] } });
-      expect(res.status, url).toBe(400);
+      const res = await t.call("/api/sync", { user: ANA, body: { documents: [plan(5)], activity: [entry("aaaaaaaa1", "a", "a", url)] } });
+      expect(res.status, url).toBe(200);
+      expect((await res.json()).activity, url).toEqual([]);
     }
+    await t.call("/api/sync", { user: ANA, body: { documents: [plan(6)], activity: [entry("aaaaaaaa2", "x".repeat(400), "y".repeat(400))] } });
+    expect((await (await t.call("/api/sync", { user: ANA, body: { documents: [] } })).json()).activity[0].en).toHaveLength(160);
     await t.call("/api/sync", { user: ANA, body: { documents: [plan(1)], activity: [{ ...entry("aaaaaaaa9", "a", "a"), at: 9e15 }] } });
     expect((await (await t.call("/api/sync", { user: ANA, body: { documents: [] } })).json()).activity[0].at).toBeLessThanOrEqual(t.clock.t);
   });

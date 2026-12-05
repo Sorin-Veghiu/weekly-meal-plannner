@@ -4,13 +4,14 @@
  */
 import { ChangeNotifier } from "./application/ChangeNotifier";
 import { type BrowserPush, type Clock, type NutritionGateway, type PersistentDocumentStore, type PushGateway, type SpaceGateway, type SyncGateway, systemClock } from "./application/ports";
-import { CookService, IngredientService, NotificationService, NutritionService, PlanService, SpaceService, PreferencesService, RecipeService, ShoppingService, UserRecipeService, VariantService } from "./application/services";
+import { CookService, FavouriteService, IngredientService, NotificationService, NutritionService, PlanService, SpaceService, PreferencesService, RecipeService, ShoppingService, UserRecipeService, VariantService } from "./application/services";
 import { ActivityService } from "./application/ActivityService";
 import { ProposalService } from "./application/ProposalService";
 import { ChangeDescriber } from "./application/ChangeDescriber";
 import { BackupService, SyncService } from "./application/SyncService";
 import { Catalog } from "./domain/Catalog";
 import { CookingMethodRegistry } from "./domain/cooking/CookingMethodRegistry";
+import { SensitivityTagger } from "./domain/Sensitivity";
 import { DietaryAdvisor } from "./domain/DietaryAdvisor";
 import { GlossaryLinker } from "./domain/GlossaryLinker";
 import { KcalEstimator } from "./domain/KcalEstimator";
@@ -49,6 +50,8 @@ export interface AppServices {
   activity: ActivityService;
   cook: CookService;
   proposals: ProposalService;
+  favourites: FavouriteService;
+  sensitivity: SensitivityTagger;
 }
 
 export interface CompositionOptions {
@@ -100,6 +103,8 @@ export async function compose(o: CompositionOptions): Promise<AppServices> {
     space: new SpaceService(o.spaceGateway ?? new HttpSpaceGateway(), () => sync.syncNow()),
     notifications: new NotificationService(o.browserPush ?? new BrowserPushClient(), o.pushGateway ?? new HttpPushGateway()),
     activity,
+    sensitivity: new SensitivityTagger(catalog),
+    favourites: new FavouriteService(new DocumentCookStore(cache, "fav"), catalog, notifier, () => syncSettings.get().email),
     proposals: new ProposalService(new DocumentCookStore(cache, "proposal"), planStore, notifier, clock, () => syncSettings.get().email),
     cook: new CookService(new DocumentLocalSlots(cache), new DocumentCookStore(cache), notifier, clock, () => syncSettings.get().email),
     ingredients: new IngredientService(catalog, itemStore, notifier, variantRepo, userRecipeStore)

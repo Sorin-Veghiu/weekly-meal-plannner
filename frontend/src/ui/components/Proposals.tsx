@@ -56,7 +56,7 @@ export function ProposalsBar({ all = false }: { all?: boolean }) {
 export function ProposeMeal({ recipeId, servings, onSent }: { recipeId: string; servings: number; onSent: (msg: string) => void }) {
   const s = useServices();
   const { t } = useLang();
-  if (!["idle", "syncing", "offline"].includes(s.sync.getState().status)) return null;
+  if (!s.sync.hasAccount()) return null;
   return (
     <div><h4>{t.proposeTitle}</h4>
       <div className="seg wrap" role="group" aria-label={t.proposeTitle}>

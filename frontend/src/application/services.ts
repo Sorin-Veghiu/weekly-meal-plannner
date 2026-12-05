@@ -5,7 +5,7 @@ import type { ItemPatch } from "../domain/ItemDoc";
 import type { Aisle, ItemSeed } from "../domain/SeedTypes";
 import { MealPlan } from "../domain/MealPlan";
 import type { Preferences } from "../domain/Preferences";
-import type { RecipeFilter, RecipeMatch, RecipeQuery } from "../domain/RecipeQuery";
+import type { Favourites, RecipeFilter, RecipeMatch, RecipeQuery } from "../domain/RecipeQuery";
 import type { RecipeResolver, ResolvedRecipe } from "../domain/RecipeResolver";
 import { RecipeVariant } from "../domain/RecipeVariant";
 import type { ShoppingLine, ShoppingListBuilder } from "../domain/ShoppingListBuilder";
@@ -39,9 +39,9 @@ export class RecipeService {
     return this.resolver.resolve(recipe, variant, servings ?? variant.servings ?? fallback);
   }
 
-  search(text: string, filter: RecipeFilter, lang: Lang): RecipeMatch[] {
+  search(text: string, filter: RecipeFilter, lang: Lang, favs?: Favourites): RecipeMatch[] {
     const all = this.catalog.recipes.map((r) => this.resolve(r.id));
-    return this.query.run(all, text, filter, lang);
+    return this.query.run(all, text, filter, lang, favs);
   }
 
   steps(r: ResolvedRecipe, lang: Lang): RenderedStep[] {
@@ -572,6 +572,14 @@ export class CookService {
     this.notifier.notify();
   }
 
+  /** The meal is cooked: next time starts from step 1 with nothing ticked. Cooking together ends for both. */
+  finish(recipeId: string): void {
+    const t = this.togetherDoc(recipeId);
+    if (t) this.shared.write(recipeId, { ...t, together: false, run: Math.max(this.clock.now(), t.run + 1) } satisfies CookTogetherDoc);
+    this.slots.write(this.localKey(recipeId), CookSession.fresh(this.clock.now()).toJSON());
+    this.notifier.notify();
+  }
+
   /** Tell the other person which step this phone shows. Written only when it changes. */
   present(recipeId: string, step: number): void {
     const t = this.togetherDoc(recipeId);
@@ -593,4 +601,49 @@ export class CookService {
       return d && d.run === t.run && who !== this.meKey() ? [{ who, step: d.step, at: d.at }] : [];
     });
   }
+}
+
+/**
+ * Favourite recipes. Each person has their own list (one shared document each, so two people never overwrite each other);
+ * in a shared space everyone's lists together make the common favourites.
+ */
+export class FavouriteService {
+  constructor(
+    private readonly store: CookStore,
+    private readonly catalog: Catalog,
+    private readonly notifier: ChangeNotifier,
+    private readonly email: () => string
+  ) {}
+
+  private me(): string { return (this.email().split("@")[0] || "me").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40) || "me"; }
+
+  private idsOf(key: string): string[] | undefined { return (this.store.read(key) as { ids?: string[] } | undefined)?.ids; }
+
+  /** Until a person picks their own, the recipes marked as favourites in the app count as theirs. */
+  mine(): Set<string> {
+    return new Set(this.idsOf(this.me()) ?? this.catalog.recipes.filter((r) => r.isFavourite).map((r) => r.id));
+  }
+
+  isMine(recipeId: string): boolean { return this.mine().has(recipeId); }
+
+  toggle(recipeId: string): boolean {
+    const ids = this.mine();
+    const on = !ids.has(recipeId);
+    if (on) ids.add(recipeId); else ids.delete(recipeId);
+    this.store.write(this.me(), { ids: [...ids] });
+    this.notifier.notify();
+    return on;
+  }
+
+  /** Who likes each recipe, everyone in the space (me included). */
+  likedBy(): Map<string, string[]> {
+    const out = new Map<string, string[]>();
+    const add = (who: string, ids: Iterable<string>) => { for (const id of ids) out.set(id, [...(out.get(id) ?? []), who]); };
+    const me = this.me();
+    add(me, this.mine());
+    for (const key of this.store.keys("")) if (key !== me) add(key, this.idsOf(key) ?? []);
+    return out;
+  }
+
+  sets(): Favourites { return { mine: this.mine(), common: new Set(this.likedBy().keys()) }; }
 }

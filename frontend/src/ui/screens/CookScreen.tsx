@@ -32,7 +32,7 @@ export function CookScreen({ id, slot, go }: { id: string; slot?: number; go: (r
   const session = s.cook.session(id);
   const me = s.cook.me();
   const together = s.cook.isTogether(id);
-  const signedIn = ["idle", "syncing", "offline"].includes(s.sync.getState().status);
+  const signedIn = s.sync.hasAccount();
   /** only the person who started a timer hears it */
   const isMine = (x: { by?: string }) => !x.by || x.by === me;
   const hasTimers = session.timers.length > 0;
@@ -189,12 +189,15 @@ export function CookScreen({ id, slot, go }: { id: string; slot?: number; go: (r
       )}
       <StepDetails key={`d-${step.key}`} step={step} big timer={timerHere} />
       <button type="button" className={`btn done-toggle${done ? " on" : ""}`} aria-pressed={done} onClick={() => act((c) => c.toggleDone(idx))}>
-        {done ? `✓ ${t.cookDone}` : `☐ ${t.cookMarkDone}`}
+        <span className="cbox" aria-hidden>
+          {done && <svg viewBox="0 0 24 24" width="20" height="20"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" /></svg>}
+        </span>
+        <span>{done ? t.cookDone : t.cookMarkDone}</span>
       </button>
       <div className="cook-nav">
         <button type="button" className="btn ghost" disabled={idx === 0} onClick={() => setI(idx - 1)}>← {t.prev}</button>
         {last
-          ? <button type="button" className="btn" onClick={exit}>✓ {t.finish}</button>
+          ? <button type="button" className="btn" onClick={() => { rung.current.clear(); stopRinging(); s.cook.finish(id); exit(); }}>✓ {t.finish}</button>
           : <button type="button" className="btn" onClick={() => setI(idx + 1)}>{t.next} →</button>}
       </div>
     </div>
