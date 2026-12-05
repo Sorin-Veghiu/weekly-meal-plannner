@@ -45,6 +45,7 @@ export class ChangeDescriber {
       case "variant": return this.variant(doc, prev);
       case "recipe": return this.recipe(doc, prev);
       case "item": return this.item(doc, prev);
+      case "cook": return this.cook(doc, prev);
       default: return [];
     }
   }
@@ -124,6 +125,16 @@ export class ChangeDescriber {
     const url = a.deleted ? "/#/" : `/#/recipe/${encodeURIComponent(a.recipe.id)}`;
     const verb = a.deleted ? { ro: "a șters rețeta", en: "deleted the recipe" } : !b || b.deleted ? { ro: "a adăugat rețeta", en: "added the recipe" } : { ro: "a modificat rețeta", en: "changed the recipe" };
     return [{ topic: `recipe:${a.recipe.id}`, url, ...both((l) => `${verb[l]} ${title[l]}`.replace(/^./, (c) => c.toUpperCase())) }];
+  }
+
+  /** Only switching "cook together" on is news; ticking steps and timers is not. */
+  private cook(doc: StoredDocument, prev: StoredDocument | undefined): Described[] {
+    if (doc.key.includes(".")) return [];
+    const a = doc.data as { together?: boolean; run?: number }, b = prev?.data as { together?: boolean; run?: number } | undefined;
+    if (!a.together || (b?.together && b.run === a.run)) return [];
+    const title = this.recipeTitle(doc.key);
+    return [{ topic: `cook:${doc.key}`, url: `/#/cook/${encodeURIComponent(doc.key)}`,
+      ro: `Gătește acum ${title.ro} — deschide ca să gătiți împreună`, en: `Cooking ${title.en} now — open to cook together` }];
   }
 
   private item(doc: StoredDocument, prev: StoredDocument | undefined): Described[] {

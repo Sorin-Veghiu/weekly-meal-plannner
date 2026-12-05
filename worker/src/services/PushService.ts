@@ -1,4 +1,4 @@
-import type { ActivityInput } from "../../../shared/contract";
+import { QUIET_KINDS, type ActivityInput } from "../../../shared/contract";
 import type { PushMessage, PushReport, PushSubscriptionRow, PushRepository, PushSender, SpaceRepository, User, UserRepository } from "../ports";
 import { ServiceError } from "../ports";
 
@@ -79,6 +79,8 @@ export class PushService {
   /** Tell the other people in the space that `sender` changed something. Never throws: a failed notification must not fail a save. */
   async notifySpaceChange(sender: User, change: SharedChange): Promise<void> {
     try {
+      // ticking a cooking step is not worth a notification; starting to cook together is (the app describes that)
+      if (!change.entries?.length && change.kinds.every((k) => (QUIET_KINDS as readonly string[]).includes(k))) return;
       const owner = await this.users.findById(change.scope);
       const members = await this.spaces.members(change.scope);
       const others = [...(owner ? [owner] : []), ...members].filter((u) => u.id !== sender.id);

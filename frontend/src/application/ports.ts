@@ -10,7 +10,7 @@ import type { RecipeVariant } from "../domain/RecipeVariant";
 import type { UserRecipeDoc, UserRecipeSource } from "../domain/UserRecipe";
 import type { ItemDoc, ItemDocSource } from "../domain/ItemDoc";
 
-export type DocumentKind = "variant" | "plan" | "prefs" | "recipe" | "item" | "local";
+export type DocumentKind = "variant" | "plan" | "prefs" | "recipe" | "item" | "cook" | "local";
 
 /** The unit of storage and sync. `local` documents never leave the device. */
 export interface StoredDocument {
@@ -70,6 +70,9 @@ export interface DocumentSet {
   replaceAll(docs: StoredDocument[]): Promise<void>;
   onWrite(listener: (doc: StoredDocument, prev?: StoredDocument) => void): () => void;
 }
+
+/** Shared cooking progress ("cook" documents), keyed by recipe. */
+export interface CookStore { read(key: string): unknown; write(key: string, value: unknown): void; keys(prefix: string): string[]; }
 
 /** A few small values that belong to this device only (never synced). */
 export interface LocalSlots { read(key: string): unknown; write(key: string, value: unknown): void; }
